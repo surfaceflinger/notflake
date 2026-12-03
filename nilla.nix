@@ -61,12 +61,13 @@ nilla.create (
           nixos-hardware.loader = "raw";
           srvos.loader = "raw";
 
-          # these are source trees consumed by the packages overlay
+          # these are plain source trees
           cunny.loader = "raw";
           xcursor2svg.loader = "raw";
           miku-cursor.loader = "raw";
           catppuccin-telegram.loader = "raw";
           oxygen-icons.loader = "raw";
+          qt-agent-skills.loader = "raw";
 
           # these also vendor their own copy of home-manager, on top of nixpkgs
           dont-track-me.settings.inputs = {

@@ -352,6 +352,19 @@
       "url": "https://github.com/surfaceflinger/phantomstyle/archive/f93e69775799794f8a12538c54367a56fcd7b7e5.tar.gz",
       "hash": "sha256-78SIB0SOWB7ICJAuwWhakqp8RkbbDi1GCF6uqMPwT40="
     },
+    "qt-agent-skills": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "TheQtCompanyRnD",
+        "repo": "agent-skills"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "url": "https://github.com/TheQtCompanyRnD/agent-skills/archive/6b14b705c2cda548cf7d40d0473320ffea5bb642.tar.gz",
+      "hash": "sha256-FJkeSVWCAhJvJjnwDCNUoS5tUSK9XTzyN4q2tTt068g="
+    },
     "rtremotesf": {
       "type": "Git",
       "repository": {

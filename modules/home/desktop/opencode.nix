@@ -25,6 +25,11 @@ in
   programs.opencode = {
     enable = true;
 
+    skills = {
+      qt-cpp-review = "${inputs.qt-agent-skills.result}/skills/qt-cpp-review";
+      qt-qml-review = "${inputs.qt-agent-skills.result}/skills/qt-qml-review";
+    };
+
     package =
       inputs.llm-agents.result.packages."${pkgs.stdenv.hostPlatform.system}".opencode2.overrideAttrs
         (old: {
