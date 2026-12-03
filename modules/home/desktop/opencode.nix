@@ -57,7 +57,7 @@ in
       - When writing scripts, use nix shell shebangs.
       - You can access any tool that's missing in $PATH by using nix commands, eg. nix run.
       - You can locate any binary with `nix-locate bin/<name>`, e.g. `nix-locate bin/vi`.
-      - On $PATH you already have node, python3 and jq for processing stuff.
+      - On $PATH you already have node, python3 and jaq for processing stuff.
       - Try to use grep, head, tail etc. when appropriate when running commands to save tokens on file, log reads etc.
       - For web search use the kagi_kagi_search tool. For library docs use context7.
       - If you want to use github and github_* tools aren't enough, you can use gh cli, available on $PATH and already authenticated.
@@ -66,15 +66,24 @@ in
       - Wrap git commit message bodies at 72 columns
       - Prioritize simplicity and maintainability over complexity
       - Follow best practices without over-engineering
-      - Avoid comments, write self-explanatory code with clear naming
-      - Add comments in English only when they provide non-obvious value
-      - If an explanation needs more than one line, put it in the commit message, not a comment; git blame finds it there
-      - Never write changelog comments; eg. when an option or a NixOS module schema changes, do not add "this changed in nixpkgs". The code shows the current state; put the why in the commit message
+      - Write self-explanatory code. A comment is only a non-obvious why the code cannot show, one line, in English; anything longer belongs in the commit message
+      - Never narrate the change, the fix, the old behavior or your own steps ("previously", "now", "changed to", "had to add", "this changed in nixpkgs"), and never explain code the diff removed. The code shows the current state; git blame finds the why
       - Avoid em-dashes
       - Challenge proposals when you have a better alternative
       - Never push to a remote automatically; only push when explicitly asked
       - Keep responses concise and actionable
       - Avoid sloppy AI prose (as if this was going to help lmao)
+      - Don't invent low-level composites (socket + lock, two-field wrapper classes); reuse the library or fix the design
+      - Don't add checks for invariants the code or types already guarantee, like re-verifying a list you just sorted; encode it in a type or omit it
+      - Don't keep helpers alive only because a facade or a test calls them, and don't name one-use closures, structs or interfaces
+      - Every test must guard real behavior; delete tests of what does not happen (`assert_not_called`, "not in output") and tests of metrics or log lines
+      - Return typed values, not side-channel dicts with extra fields; drop the fields nobody needs
+      - Name things plainly (`connect`, `Connection`); no thesaurus synonyms, no cryptic abbreviations
+      - Never parse or escape structured data with regex or replace chains; use the proper parser
+      - No enterprise patterns (factories, DI, layers) in a program that fits in a few files, and no bespoke config framework on top of the runtime's own config
+      - No hidden runtime switches: an env var that silently changes behavior belongs in a documented option or nowhere
+      - No options-bag structs that fake named parameters or dodge versioning with fields nobody reads; pass the arguments
+      - No locks or concurrency you don't measurably need
     '';
 
     # formatters
@@ -189,7 +198,7 @@ in
 
     settings.plugins = [
       "@dietrichgebert/ponytail@5.3.3"
-      "jew-guard@0.12.0"
+      "jew-guard@0.12.1"
     ];
 
     settings.mcp.servers = {
@@ -214,7 +223,7 @@ in
         command = [
           "npx"
           "-y"
-          "chrome-devtools-mcp@1.11.0"
+          "chrome-devtools-mcp@1.14.0"
           "--no-usage-statistics"
           "--no-performance-crux"
           "--browserUrl=http://127.0.0.1:9222"
