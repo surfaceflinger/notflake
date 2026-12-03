@@ -26,8 +26,9 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 - The niri home session lives in `modules/home/niri`, one file per component
   (`ashell`, `compositor`, `hotkeys`, `idle`, `launcher`, `lock`, `nightlight`,
   `polkit`, `tui`, `wallpaper`), all pulled in by `default.nix`.
-  `modules/home/stylix` holds the stylix base config (scheme, cursor, enabled
-  targets) plus niri-flake's stylix target, which paints the niri decorations.
+  `modules/home/desktop/stylix.nix` holds the stylix base config (scheme,
+  cursor, icons, enabled targets) plus niri-flake's stylix target, which
+  paints the niri decorations.
 - The niri config is generated from `programs.niri.settings`
   (niri-flake's home-manager module, `inputs.niri-flake.result.homeModules.config`)
   against the running niri version (`niri-unstable` package from the same
@@ -40,7 +41,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Theme
 
-- Everything comes from stylix (`modules/home/stylix/default.nix`): the
+- Everything comes from stylix (`modules/home/desktop/stylix.nix`): the
   vendored `corduroy-dark` base16 scheme, fonts, cursor, opacity, and
   `autoEnable = true` with explicit `enable = false` only for mangohud
   (manual interpolation) and wpaperd (directory cycling).
@@ -48,7 +49,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   `#rrggbb` strings), `config.stylix.fonts.*` and `config.stylix.opacity.*`.
 - Do not hardcode UI colors, font names, radii, blur or opacity in a home
   module. Package names such as the GTK theme (`adw-gtk3`) and icon theme
-  (`MoreWaita`) are not colors and may be written literally.
+  (`Oxygen`) are not colors and may be written literally.
 - Theme consuming configs: ashell, bluetuith, wifitui, raffi, hyprtoolkit, the
   ghostty theme, niri via niri-flake and the GTK/dconf font and cursor
   settings.
@@ -76,7 +77,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Style
 
-- `nixfmt`; check with `nixfmt --check`.
+- `nixfmt`; check with `nixfmt --check -s`.
 - Prefer pipe operators (`|>`) for transformation chains; keep simple calls simple.
 - Comments lowercase and only non-obvious `why`; no changelog/narration comments.
 - Closure size matters; prefer small packages/wrappers and measure before adding
@@ -91,7 +92,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Checks
 
-- `nixfmt --check`; `ruff format --check` for Python; `git diff --check`.
+- `nixfmt --check -s`; `ruff format --check` for Python; `git diff --check`.
 - Nix cleanup: `statix fix .` (fix lints), `deadnix -e .` (remove dead code),
   `nixfmt -s .` (strict in-place format).
 - Evaluate the affected host. Full builds only when the pinned nixpkgs is cached.
