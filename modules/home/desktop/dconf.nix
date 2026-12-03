@@ -1,27 +1,17 @@
-{ lib, ... }: with lib.hm.gvariant;
+{ config, ... }:
+let
+  fonts = config.stylix.fonts;
+in
 {
   dconf.settings = {
-    # the pile of settings gtk apps read regardless of the desktop
+    # gtk apps read these even outside a gnome session
     "org/gnome/desktop/interface" = {
       accent-color = "pink";
-      clock-show-weekday = true;
+      color-scheme = if config.stylix.polarity == "dark" then "prefer-dark" else "default";
+      document-font-name = "${fonts.serif.name} 11";
+      font-name = "${fonts.sansSerif.name} ${toString fonts.sizes.applications}";
       gtk-enable-primary-paste = false;
-      show-battery-percentage = true;
-    };
-
-    # file portals
-    "org/gtk/gtk4/settings/file-chooser" = {
-      show-hidden = true;
-      sort-column = "name";
-      sort-directories-first = true;
-      sort-order = "ascending";
-    };
-
-    "org/gtk/settings/file-chooser" = {
-      show-hidden = true;
-      sort-column = "name";
-      sort-directories-first = true;
-      sort-order = "ascending";
+      monospace-font-name = "${fonts.monospace.name} ${toString fonts.sizes.terminal}";
     };
 
     # virt-manager
@@ -37,26 +27,6 @@
       cpu-default = "host-passthrough";
       firmware = "uefi";
       graphics-type = "system";
-    };
-
-    # random other software
-    "org/gnome/TextEditor" = {
-      discover-settings = true;
-      highlight-current-line = true;
-      indent-style = "space";
-      restore-session = false;
-      show-line-numbers = true;
-      tab-width = mkUint32 2;
-      wrap-text = false;
-    };
-
-    "org/gnome/gitlab/cheywood/Buffer" = {
-      font-size = 10;
-    };
-
-    "com/saivert/pwvucontrol" = {
-      enable-overamplification = true;
-      use-peakmeter-led = true;
     };
   };
 }

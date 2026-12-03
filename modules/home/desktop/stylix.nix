@@ -7,16 +7,23 @@
 
     overlays.enable = false;
 
+    targets.gnome.enable = false;
     targets.mangohud.enable = false;
     targets.wpaperd.enable = false;
 
     polarity = "dark";
 
-    base16Scheme = ./corduroy-dark.yaml;
+    icons = {
+      enable = true;
+      dark = "oxygen";
+      package = pkgs.oxygen-icons;
+    };
+
+    base16Scheme = ./moss-grey.yaml;
 
     cursor = {
-      name = "miku-cursor";
-      package = pkgs.miku-cursor;
+      name = "shiina-mayuri-cursor";
+      package = pkgs.shiina-mayuri-cursor;
       size = 32;
     };
 
@@ -33,12 +40,8 @@
         name = "Lora";
         package = pkgs.lora;
       };
-      sizes.applications = 11;
-    };
-
-    opacity = {
-      desktop = 0.9;
-      terminal = 0.9;
+      sizes.applications = 12;
+      sizes.terminal = 11;
     };
   };
 }

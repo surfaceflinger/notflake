@@ -1,53 +1,6 @@
-{
-  config,
-  inputs,
-  pkgs,
-  ...
-}:
+{ config, inputs, ... }:
 let
   c = config.lib.stylix.colors;
-  theme = "${pkgs.firefox-gnome-theme}/share/firefox-gnome-theme/flat";
-
-  stylixColors = ''
-    :root {
-      --gnome-accent-bg: #${c.base0D};
-      --gnome-destructive-bg: #${c.base08};
-      --gnome-success-bg: #${c.base0B};
-      --gnome-warning-bg: #${c.base0A};
-      --gnome-error-bg: #${c.base08};
-      --gnome-toolbar-star-button: #${c.base0A};
-
-      --gnome-window-background: #${c.base00};
-      --gnome-window-color: #${c.base05};
-      --gnome-view-background: #${c.base00};
-      --gnome-sidebar-background: #${c.base01};
-      --gnome-sidebar-border-color: #${c.base02};
-      --gnome-secondary-sidebar-background: #${c.base01};
-
-      --gnome-card-background: #${c.base01};
-      --gnome-card-shade-color: #${c.base02};
-
-      --gnome-menu-background: #${c.base01};
-      --gnome-headerbar-background: #${c.base01};
-      --gnome-headerbar-shade-color: #${c.base02};
-      --gnome-shade-color: #${c.base02};
-
-      --gnome-private-wordmark: #${c.base05};
-      --gnome-private-in-content-page-background: #${c.base00};
-      --gnome-private-text-primary-color: #${c.base05};
-
-      --gnome-tabbar-identity-color-blue: #${c.base0D};
-      --gnome-tabbar-identity-color-green: #${c.base0B};
-      --gnome-tabbar-identity-color-yellow: #${c.base0A};
-      --gnome-tabbar-identity-color-orange: #${c.base09};
-      --gnome-tabbar-identity-color-red: #${c.base08};
-      --gnome-tabbar-identity-color-purple: #${c.base0E};
-    }
-
-    :root[privatebrowsingmode="temporary"] {
-      --gnome-headerbar-background: #${c.base01};
-    }
-  '';
 in
 {
   imports = [ inputs.schizofox.result.homeManagerModules.default ];
@@ -69,7 +22,7 @@ in
     settings = {
       # schizofox overrides
       "browser.download.useDownloadDir" = true;
-      "browser.uidensity" = 0;
+      "browser.uidensity" = 1;
       "dom.event.clipboardevents.enabled" = true;
 
       # my preferences
@@ -81,9 +34,8 @@ in
       "toolkit.tabbox.switchByScrolling" = true;
 
       # theming
-      "gnomeTheme.activeTabContrast" = true;
-      "gnomeTheme.hideWebrtcIndicator" = true;
-      "gnomeTheme.normalWidthTabs" = true;
+      "browser.newtabpage.activity-stream.logowordmark.alwaysVisible" = false;
+      "browser.urlbar.scotchBonnet.enableOverride" = false;
       "svg.context-properties.content.enabled" = true;
       "widget.gtk.rounded-bottom-corners.enabled" = false;
     };
@@ -168,10 +120,14 @@ in
     };
 
     theme = {
-      defaultUserChrome.enable = false;
-      defaultUserContent.enable = false;
-      extraUserChrome = builtins.readFile "${theme}/userChrome.css" + stylixColors;
-      extraUserContent = builtins.readFile "${theme}/userContent.css" + stylixColors;
+      font = config.stylix.fonts.sansSerif.name;
+      colors = {
+        background = c.base00;
+        background-darker = c.base01;
+        foreground = c.base05;
+        primary = c.base0D;
+        border = c.base02;
+      };
     };
   };
 }
