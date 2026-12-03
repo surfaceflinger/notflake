@@ -3,6 +3,7 @@
   cunny,
   lib,
   writeTextFile,
+  ...
 }:
 let
   anime4kShader = name: "${anime4k}/Anime4K_${name}.glsl";

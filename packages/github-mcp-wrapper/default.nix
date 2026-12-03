@@ -2,6 +2,7 @@
   gh,
   github-mcp-server,
   writeShellApplication,
+  ...
 }:
 writeShellApplication {
   name = "github-mcp-wrapper";

@@ -1,4 +1,4 @@
-{ graphene-hardened-malloc, telegram-desktop }:
+{ graphene-hardened-malloc, telegram-desktop, ... }:
 (telegram-desktop.override { withWebkit = false; }).overrideAttrs (old: {
   qtWrapperArgs = (old.qtWrapperArgs or [ ]) ++ [
     "--prefix"

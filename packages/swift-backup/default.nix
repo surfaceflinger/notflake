@@ -3,17 +3,15 @@
   mbuffer,
   python3Packages,
   rage,
+  ...
 }:
-let
-  swiftclient = python3Packages.toPythonApplication python3Packages.python-swiftclient;
-in
 writeShellApplication {
   name = "swift-backup";
 
   runtimeInputs = [
     mbuffer
     rage
-    swiftclient
+    (python3Packages.toPythonApplication python3Packages.python-swiftclient)
   ];
 
   text = ''

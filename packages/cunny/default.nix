@@ -1,18 +1,13 @@
 {
-  fetchFromGitHub,
+  inputs,
   lib,
   stdenvNoCC,
 }:
 stdenvNoCC.mkDerivation {
   pname = "cunny";
-  version = "unstable-2025-08-29";
+  version = "unstable-${builtins.substring 0 7 inputs.cunny.result.revision}";
 
-  src = fetchFromGitHub {
-    owner = "funnyplanter";
-    repo = "CuNNy";
-    rev = "906031bb00c15dd6a6bbbaa21c0eb0b724ca8437";
-    hash = "sha256-jTWgR9QpCv6Wl+fR3U8SBS3AJ42HiNB+7F57OKyziDs=";
-  };
+  src = inputs.cunny.result;
 
   dontBuild = true;
 

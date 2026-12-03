@@ -14,7 +14,6 @@ nilla.create (
           # these flake inputs just need their own nixpkgs input swapped for ours
           nixpkgsOverrides =
             [
-              "atk-info"
               "autoaspm"
               "copyparty"
               "home-manager"
@@ -24,10 +23,11 @@ nilla.create (
               "niri-flake"
               "nix-index-database"
               "nix-mineral"
+              "nixos-core"
+              "phantomstyle"
               "rtremotesf"
               "stylix"
               "tgexpiry"
-              "xdg-desktop-portal-gtk4"
               "xkomhotshot"
             ]
             |> map (name: {
@@ -61,6 +61,13 @@ nilla.create (
           nixos-hardware.loader = "raw";
           srvos.loader = "raw";
 
+          # these are source trees consumed by the packages overlay
+          cunny.loader = "raw";
+          xcursor2svg.loader = "raw";
+          miku-cursor.loader = "raw";
+          catppuccin-telegram.loader = "raw";
+          oxygen-icons.loader = "raw";
+
           # these also vendor their own copy of home-manager, on top of nixpkgs
           dont-track-me.settings.inputs = {
             nixpkgs = config.inputs.nixpkgs-flake.result;
@@ -75,6 +82,9 @@ nilla.create (
           nilla-utils = forceOurNixpkgs;
         }
         // nixpkgsOverrides;
+
+      generators.overlays.default.args = { inherit (config) inputs; };
+      generators.packages.settings.args = { inherit (config) inputs; };
 
       generators.project.folder = ./.;
       generators.nixos.args = {
