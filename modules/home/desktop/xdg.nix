@@ -1,14 +1,19 @@
-_:
+{
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}:
 let
-  archives = [ "org.gnome.FileRoller.desktop" ];
+  archives = [ "org.kde.ark.desktop" ];
   browser = [ "Schizofox.desktop" ];
-  docs = [ "org.gnome.Papers.desktop" ];
-  files = [ "org.gnome.Nautilus.desktop" ];
+  docs = [ "org.kde.okular.desktop" ];
+  files = [ "org.kde.dolphin.desktop" ];
   media = [ "mpv.desktop" ];
-  photos = [ "org.gnome.Loupe.desktop" ];
+  photos = [ "org.nomacs.ImageLounge.desktop" ];
   steam = [ "steam.desktop" ];
-  text = [ "org.gnome.TextEditor.desktop" ];
-  torrents = [ "de.haeckerfelix.Fragments.desktop" ];
+  text = [ "NotepadNext.desktop" ];
+  torrents = [ "org.equeim.Rtremotesf.desktop" ];
 
   associations = {
     # misc
@@ -110,8 +115,43 @@ let
     "text/markdown" = text;
     "text/plain" = text;
   };
+
+  autostart = map pkgs.makeDesktopItem (
+    [
+      {
+        name = "schizofox";
+        desktopName = "Schizofox";
+        exec = "schizofox";
+      }
+      {
+        name = "vesktop";
+        desktopName = "Vesktop";
+        exec = "vesktop";
+      }
+      {
+        name = "telegram";
+        desktopName = "Telegram";
+        exec = "Telegram";
+      }
+      {
+        name = "halloy";
+        desktopName = "Halloy";
+        exec = "halloy";
+      }
+    ]
+    ++ lib.optional osConfig.programs.steam.enable {
+      name = "steam";
+      desktopName = "Steam";
+      exec = "steam -silent";
+    }
+  );
 in
 {
+  xdg.autostart = {
+    enable = true;
+    entries = map (entry: "${entry}/share/applications/${entry.name}") autostart;
+  };
+
   xdg.mimeApps = {
     enable = true;
     associations.added = associations;

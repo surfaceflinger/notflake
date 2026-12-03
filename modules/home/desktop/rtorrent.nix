@@ -7,21 +7,17 @@
 }:
 let
   stateDirectory = "${config.xdg.stateHome}/rtorrent";
-  defaultDownloadDirectory = "/vol/ikea/Other";
-
-  downloadDirectories = [
-    defaultDownloadDirectory
-    "${config.home.homeDirectory}/Downloads"
-    "${config.home.homeDirectory}/Torrents"
-    "/vol/ikea/Media/Music/DL"
-    "/vol/ikea/Media/Videos/Anime"
-    "/vol/ikea/Media/Videos/Other"
-    "/vol/ikea/Other/Torrents"
-  ];
+  defaultDownloadDirectory = "${config.home.homeDirectory}/Torrents";
 
   configFile = pkgs.writeText "rtorrent.rc" ''
     network.listen.port.range.set = 51413-51413
     network.listen.port.random.set = no
+
+    dht.mode.set = on
+    dht.add_node = router.bittorrent.com:6881
+    dht.add_node = router.utorrent.com:6881
+    dht.add_node = dht.transmissionbt.com:6881
+    dht.add_node = dht.libtorrent.org:25401
 
     session.path.set = ${stateDirectory}
     directory.default.set = ${defaultDownloadDirectory}
@@ -39,7 +35,7 @@ in
     pkgs.rtorrent
   ];
 
-  systemd.user.tmpfiles.rules = [ "d ${config.home.homeDirectory}/Torrents 0755 - - -" ];
+  systemd.user.tmpfiles.rules = [ "d ${defaultDownloadDirectory} 0755 - - -" ];
 
   systemd.user.services.rtorrent = {
     Unit.Description = "rtorrent BitTorrent client";
@@ -109,7 +105,11 @@ in
         "AF_UNIX"
       ];
 
-      ReadWritePaths = [ stateDirectory ] ++ downloadDirectories;
+      ReadWritePaths = [
+        stateDirectory
+        defaultDownloadDirectory
+        "${config.home.homeDirectory}/Downloads"
+      ];
     };
   };
 }

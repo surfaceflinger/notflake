@@ -1,9 +1,10 @@
-_: {
+{ pkgs, ... }: {
   programs.ghostty = {
     enable = true;
+    package = pkgs.ghostty;
+
     settings = {
       gtk-titlebar = false;
-      background-blur = true;
       cursor-style = "bar";
       grapheme-width-method = "legacy";
       term = "xterm-256color";

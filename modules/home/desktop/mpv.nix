@@ -2,7 +2,6 @@
   programs.mpv = {
     enable = true;
     scripts = with pkgs; [
-      mpvScripts.inhibit-gnome
       mpvScripts.mpris
       mpvScripts.mpv-webm
       mpvScripts.quality-menu
