@@ -5,7 +5,6 @@ _: {
 
     outputs."eDP-1" = {
       scale = 1.0;
-      variable-refresh-rate = "on-demand";
     };
   };
 }

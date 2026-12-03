@@ -57,11 +57,11 @@ in
   home.packages = [ pkgs.wifitui ];
 
   programs.ashell.settings.settings = {
-    audio_sinks_more_cmd = "ghostty --class=ashell-tui -e wiremix";
-    audio_sources_more_cmd = "ghostty --class=ashell-tui -e wiremix";
-    wifi_more_cmd = "ghostty --class=ashell-tui -e wifitui --theme=$HOME/.config/wifitui/theme.toml";
-    vpn_more_cmd = "ghostty --class=ashell-tui -e nmtui";
-    bluetooth_more_cmd = "ghostty --class=ashell-tui -e bluetuith";
+    audio_sinks_more_cmd = "ghostty --class=ashell.tui -e wiremix";
+    audio_sources_more_cmd = "ghostty --class=ashell.tui -e wiremix";
+    wifi_more_cmd = "ghostty --class=ashell.tui -e wifitui --theme=$HOME/.config/wifitui/theme.toml";
+    vpn_more_cmd = "ghostty --class=ashell.tui -e nmtui";
+    bluetooth_more_cmd = "ghostty --class=ashell.tui -e bluetuith";
   };
 
   xdg.configFile."wifitui/theme.toml".source = (pkgs.formats.toml { }).generate "wifitui-theme" {

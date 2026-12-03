@@ -52,7 +52,7 @@
       settings.lock_cmd = lib.getExe pkgs.hyprlock;
       # an explicit click should not be blocked by idle inhibitors
       settings.suspend_cmd = "${lib.getExe' pkgs.systemd "systemctl"} suspend --ignore-inhibitors";
-      # loginctl kill-user leaves kmscon stuck on its notice screen after logout
+      # quit niri so ly comes back instead of leaving a dead session behind
       settings.logout_cmd = "niri msg action quit";
       # wiremix and the ashell OSD should allow the same overdrive
       settings.max_volume = 150;
@@ -76,9 +76,8 @@
 
       appearance = {
         font_name = config.stylix.fonts.sansSerif.name;
-        blur = "always";
 
-        # one step above each module's default (bar grows a little taller)
+        # one token above each module's default
         modules = {
           workspaces.font_size = "sm";
           tempo.font_size = "lg";

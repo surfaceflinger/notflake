@@ -1,11 +1,12 @@
 { inputs, pkgs, ... }: {
   imports = [
     ./git.nix
+    ./session-env.nix
     inputs.dont-track-me.result.homeManagerModules.default
     inputs.nix-index-database.result.homeModules.nix-index
   ];
 
-  home.stateVersion = "26.05";
+  home.stateVersion = "26.11";
 
   # the module also links the full database into ~/.cache/nix-index
   programs.nix-index.symlinkToCacheHome = false;

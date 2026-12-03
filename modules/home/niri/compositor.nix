@@ -33,6 +33,21 @@ in
         }
       ];
 
+      "prefer-no-csd" = true;
+
+      layout = {
+        gaps = 0;
+
+        # the focus ring is drawn outside the window, so gaps 0 hide it between
+        # windows and clip it at the screen edges; a 2px border stays inside
+        # and keeps the doubled band between neighbours small
+        border = {
+          enable = true;
+          width = 2;
+        };
+        focus-ring.enable = false;
+      };
+
       input = {
         keyboard.xkb.layout = "pl";
         touchpad = {
@@ -57,13 +72,31 @@ in
       window-rules = [
         {
           # niri otherwise paints a solid border-coloured rect behind every
-          # CSD window, which hides translucency and makes blur sample a
-          # flat fill
+          # CSD window
           draw-border-with-background = false;
         }
         {
           matches = [ { app-id = "^(bitwarden|org\\.telegram\\.desktop|vesktop)$"; } ];
           open-on-workspace = "1";
+        }
+        {
+          matches = [ { app-id = "^org\\.telegram\\.desktop$"; } ];
+          default-column-width = {
+            proportion = 0.33333;
+          };
+        }
+        {
+          matches = [ { app-id = "^vesktop$"; } ];
+          default-column-width = {
+            proportion = 0.66667;
+          };
+        }
+        {
+          matches = [ { app-id = "^(?i:(org\\.squidowl\\.)?halloy)$"; } ];
+          open-on-workspace = "1";
+          default-column-width = {
+            proportion = 1.0;
+          };
         }
         {
           matches = [
@@ -104,7 +137,7 @@ in
         {
           matches = [
             { app-id = "^hyprpolkitagent$"; }
-            { app-id = "^xdg-desktop-portal-gtk4$"; }
+            { app-id = "^(xdg-desktop-portal-kde|org\.freedesktop\.impl\.portal\.desktop\.kde)$"; }
             { title = "^(Open File|Save File|Save As|Open Folder|File Upload|Authentication Required)$"; }
           ];
           open-floating = true;
@@ -119,7 +152,7 @@ in
           open-floating = true;
         }
         {
-          matches = [ { app-id = "^ashell-tui$"; } ];
+          matches = [ { app-id = "^ashell\\.tui$"; } ];
           open-floating = true;
           default-column-width.proportion = 0.7;
           default-window-height.proportion = 0.6;
@@ -129,31 +162,6 @@ in
           open-floating = true;
           default-column-width.proportion = 0.45;
           default-window-height.proportion = 0.78;
-          background-effect = {
-            blur = true;
-            xray = false;
-          };
-        }
-        {
-          matches = [ { app-id = "^com\\.mitchellh\\.ghostty$"; } ];
-          background-effect = {
-            blur = true;
-            xray = true;
-          };
-        }
-        {
-          matches = [ { is-floating = true; } ];
-          background-effect.xray = false;
-        }
-      ];
-
-      layer-rules = [
-        {
-          matches = [ { namespace = "^ashell-"; } ];
-          background-effect = {
-            blur = true;
-            xray = false;
-          };
         }
       ];
 

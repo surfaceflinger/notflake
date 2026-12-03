@@ -1,4 +1,10 @@
-{ config, ... }: {
+{
+  config,
+  lib,
+  osConfig,
+  ...
+}:
+{
   programs.niri.settings.binds = {
     "Mod+R" = {
       action.spawn = "ghostty";
@@ -7,7 +13,8 @@
       action.spawn = "ghostty";
     };
     "Mod+D" = {
-      action.spawn-sh = "pidof raffi >/dev/null || raffi";
+      # the systemd server is not a window, so check niri's window list
+      action.spawn-sh = "niri msg windows | grep -qF 'com.chmouel.raffi' || raffi";
     };
     "Mod+O" = {
       repeat = false;
@@ -17,7 +24,7 @@
       action.spawn-sh = config.services.hypridle.settings.general.lock_cmd;
     };
     "Mod+Shift+N" = {
-      action.spawn-sh = "if systemctl --user is-active --quiet redland; then systemctl --user stop redland; else systemctl --user start redland; fi";
+      action.spawn-sh = "if systemctl --user is-active --quiet sunsetr; then systemctl --user stop sunsetr; else systemctl --user start sunsetr; fi";
     };
     "Ctrl+M" = {
       allow-when-locked = true;
@@ -418,6 +425,15 @@
     };
     "Mod+Shift+P" = {
       action.power-off-monitors = [ ];
+    };
+  }
+  // lib.optionalAttrs osConfig.services.iio-niri.enable {
+    "Mod+Shift+B" = {
+      action.spawn = [
+        "iio-niri"
+        "msg"
+        "toggle-lock-rotation"
+      ];
     };
   };
 }

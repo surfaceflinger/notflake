@@ -1,10 +1,8 @@
 { lib, pkgs, ... }:
 let
-  lock = lib.getExe pkgs.hyprlock;
-
   lockAndBlank = pkgs.writeShellScript "idle-lock" ''
     niri msg action power-off-monitors
-    exec ${lock}
+    exec ${lib.getExe pkgs.hyprlock}
   '';
 
   lockCmd = "${lib.getExe' pkgs.procps "pidof"} hyprlock || ${lockAndBlank}";
