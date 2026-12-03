@@ -4,6 +4,10 @@
   pkgs,
   ...
 }:
+let
+  # the cachyos kernels and zfs modules are x86_64 only
+  useCachyos = pkgs.stdenv.hostPlatform.isx86_64;
+in
 {
   imports = [
     ./agenix.nix
@@ -12,7 +16,8 @@
     ./documentation.nix
     ./hardening.nix
     inputs.home-manager.result.nixosModules.default
-    ./kmscon.nix
+    inputs.chaotic-nyx.result.nixosModules.nyx-overlay
+    inputs.nixos-core.result.nixosModules.default
     ./memory.nix
     ./mounts.nix
     ./nano.nix
@@ -25,7 +30,12 @@
     ./zsh.nix
   ];
 
-  boot.kernelPackages = lib.mkDefault pkgs.linuxPackages;
+  boot.kernelPackages = lib.mkDefault (
+    if useCachyos then pkgs.linuxPackages_cachyos-server else pkgs.linuxPackages
+  );
+  boot.zfs.package = lib.mkDefault (if useCachyos then pkgs.zfs_cachyos else pkgs.zfs);
+
+  system.nixos-core.enable = true;
 
   # override srvos changes
   programs.vim.defaultEditor = false;
@@ -52,7 +62,6 @@
   home-manager = {
     backupFileExtension = "backup";
     useGlobalPkgs = true; # don't create another instance of nixpkgs
-    useUserPackages = true; # install user packages directly to the user's profile
     extraSpecialArgs = {
       inherit inputs; # forward the inputs
     };

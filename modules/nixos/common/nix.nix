@@ -5,7 +5,10 @@
   ...
 }:
 {
-  imports = [ "${inputs.srvos.result}/shared/mixins/trusted-nix-caches.nix" ];
+  imports = [
+    "${inputs.srvos.result}/shared/mixins/trusted-nix-caches.nix"
+    inputs.chaotic-nyx.result.nixosModules.nyx-cache
+  ];
 
   nix = {
     channel.enable = false;
@@ -43,5 +46,5 @@
     };
   };
 
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }

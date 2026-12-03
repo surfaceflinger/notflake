@@ -40,7 +40,7 @@
   programs.steam = {
     enable = true;
     dedicatedServer.openFirewall = true;
-    extraCompatPackages = [ pkgs.proton-ge-bin ];
+    extraCompatPackages = [ pkgs.proton-ge-bin_edge ];
     extraPackages = with pkgs; [
       nspr
       nss

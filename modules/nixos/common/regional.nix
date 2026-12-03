@@ -1,5 +1,13 @@
 _: {
-  console.keyMap = "pl";
+  console = {
+    keyMap = "pl";
+    font = "LatArCyrHeb-16";
+  };
+
+  # the kernel picks Terminus 16x32 from 1080p up; stay 8x16 from early boot,
+  # console.font only lands after switch-root
+  boot.kernelParams = [ "fbcon=font:VGA8x16" ];
+
   i18n =
     let
       defaultLocale = "en_US.UTF-8";

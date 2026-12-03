@@ -15,6 +15,4 @@
 
     prometheus.exporters.smartctl.enable = lib.mkForce false;
   };
-
-  services.kmscon.config.hwaccel = lib.mkForce false;
 }
