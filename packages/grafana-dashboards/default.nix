@@ -1,9 +1,9 @@
 {
   fetchurl,
-  jq,
+  jaq,
   lib,
   runCommandLocal,
-  yq-go,
+  ...
 }:
 let
   datasourceUid = "skogsduva-prometheus";
@@ -25,7 +25,9 @@ let
         then .uid = $ds
         else . end
       )
-    | del(.templating.list[]? | select(.type == "datasource" and (.name | test(${datasourceVariable}))))
+    | if (.templating.list | type) == "array" then
+        .templating.list |= map(select((.type == "datasource" and (.name | test(${datasourceVariable}))) | not))
+      else . end
     | del(.__inputs, .__requires, .id, .version)
     | .uid = $uid
     | if [.. | strings | select(test("[$][{][Dd][Ss]_"))] | length > 0
@@ -89,17 +91,14 @@ let
 in
 runCommandLocal "grafana-dashboards"
   {
-    nativeBuildInputs = [
-      jq
-      yq-go
-    ];
+    nativeBuildInputs = [ jaq ];
     passthru.datasourceUid = datasourceUid;
   }
   ''
     mkdir $out
     ${lib.concatMapStringsSep "\n" (dashboard: ''
-      yq -o=json '.' ${dashboard.src} \
-        | jq --arg uid '${dashboard.uid}' --arg ds '${datasourceUid}' -e '${normalize}' \
+      jaq --from yaml '.' ${dashboard.src} \
+        | jaq --arg uid '${dashboard.uid}' --arg ds '${datasourceUid}' -e '${normalize}' \
         > $out/${dashboard.uid}.json
     '') dashboards}
   ''

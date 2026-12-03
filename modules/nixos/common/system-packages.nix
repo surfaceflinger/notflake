@@ -29,7 +29,7 @@ in
     file
     nilla-cli
     inputs.nilla-utils.result.packages.default.result.${system}
-    jq
+    jaq
     lurk
     magic-wormhole-rs
     ncdu
@@ -42,8 +42,14 @@ in
     statix
     tealdeer
     tre-command
+    uutils-acl
+    uutils-coreutils-noprefix
+    uutils-findutils
+    uutils-login
+    uutils-util-linux
     (writeScriptBin "7z" ''exec 7zz "$@"'')
-    yq-go
+    (writeScriptBin "jq" ''exec jaq "$@"'')
+    (writeScriptBin "yq" ''exec jaq --from yaml --to yaml "$@"'')
 
     # system utilities
     bottom
