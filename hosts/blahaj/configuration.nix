@@ -1,7 +1,6 @@
 {
   config,
   inputs,
-  lib,
   nixosModules,
   pkgs,
   ...
@@ -12,7 +11,6 @@
     "${inputs.nixos-hardware.result}/common/pc"
     "${inputs.nixos-hardware.result}/common/pc/ssd"
     ./audio.nix
-    inputs.atk-info.result.nixosModules.default
     ./media.nix
     nixosModules.common
     nixosModules.desktop-env
@@ -77,9 +75,6 @@
   # openrgb
   services.hardware.openrgb.enable = true;
 
-  # atk/compx wireless mouse battery reporting via upower
-  hardware.atk-info.enable = true;
-
   # nix-serve-ng binary cache
   networking.firewall.allowedTCPPorts = [ 30909 ];
   services.nix-serve = {
@@ -99,43 +94,22 @@
 
   # gpu-screen-recorder
   programs.gpu-screen-recorder.enable = true;
-  environment.systemPackages = with pkgs; [
-    euphonica
-    gpu-screen-recorder-gtk
-  ];
+  environment.systemPackages = with pkgs; [ gpu-screen-recorder-gtk ];
 
   # home-manager
   home-manager.sharedModules = [ ./niri.nix ];
   home-manager.users.nat = { ... }: {
     imports = [ inputs.tgexpiry.result.homeModules.tgexpiry ];
 
+    # external media pool; the - prefix tolerates paths that are not mounted
+    systemd.user.services.rtorrent.Service.ReadWritePaths = [
+      "-/vol/ikea/Other"
+      "-/vol/ikea/Media/Music/DL"
+      "-/vol/ikea/Media/Videos/Anime"
+      "-/vol/ikea/Media/Videos/Other"
+      "-/vol/ikea/Other/Torrents"
+    ];
+
     services.tgexpiry.enable = true;
-
-    services.amberol.enable = lib.mkForce false;
-    services.mpd = {
-      enable = true;
-      musicDirectory = "/vol/ikea/Media/Music/mpd";
-      extraConfig = ''
-        auto_update "yes"
-        filesystem_charset "UTF-8"
-        replaygain "track"
-        restore_paused "yes"
-        volume_normalization "yes"
-
-        bind_to_address "$XDG_RUNTIME_DIR/mpd.sock"
-
-        audio_output {
-          type "pipewire"
-          name "PipeWire"
-        }
-
-        audio_output {
-          type "fifo"
-          name "Visualizer"
-          path "/tmp/mpd.fifo"
-          format "44100:16:2"
-        }
-      '';
-    };
   };
 }

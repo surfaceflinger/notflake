@@ -9,7 +9,7 @@
 {
   users.users.nat = {
     uid = 1111;
-    initialHashedPassword = "$6$lR2ORA5b3eQUIqWN$W0RFJ7/5jWfajKZl2CfSwp5/BmUIzuS5OnRvksaUWmN575fubdRMybKDAFKKDnh67k6z39qjNlMLiI/drslNv1";
+    hashedPassword = "$6$lR2ORA5b3eQUIqWN$W0RFJ7/5jWfajKZl2CfSwp5/BmUIzuS5OnRvksaUWmN575fubdRMybKDAFKKDnh67k6z39qjNlMLiI/drslNv1";
     isNormalUser = true;
     extraGroups = [
       "audio"
@@ -31,15 +31,9 @@
         # random desktop software
         caido-desktop
         comaps
-        constrict
-        diebahn
-        file-roller
-        gnome-podcasts
-        newsflash
+        kdePackages.tokodon
+        rssguard
         signal-desktop
-        telegram-desktop-hardened
-        tuba
-        vesktop
 
         # crypto/fin
         feather
@@ -67,7 +61,6 @@
         scaleway-cli
         talosctl
         tflint
-        virt-viewer
 
         # misc
         android-tools
@@ -85,7 +78,6 @@
     ++ lib.optionals config.xdg.portal.enable [
       ./halloy.nix
       homeModules.desktop
-      homeModules.stylix
     ];
 
     programs.git.settings.user = {

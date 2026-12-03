@@ -1,17 +1,22 @@
-{ inputs, pkgs, ... }: {
+{ pkgs, ... }: {
   xdg.portal.extraPortals = with pkgs; [
-    inputs.xdg-desktop-portal-gtk4.result.packages.${pkgs.stdenv.hostPlatform.system}.default
-    xdg-desktop-portal-gnome
+    xdg-desktop-portal-luminous
+    kdePackages.xdg-desktop-portal-kde
   ];
 
   xdg.portal.config.niri = {
-    default = [ "gtk4" ];
-    "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
-    "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
-    "org.freedesktop.impl.portal.RemoteDesktop" = [ "gnome" ];
-    "org.freedesktop.impl.portal.Background" = [ "gnome" ];
-    "org.freedesktop.impl.portal.Wallpaper" = [ "gnome" ];
-    "org.freedesktop.impl.portal.Settings" = [ "gnome" ];
+    default = [
+      "luminous"
+      "kde"
+    ];
     "org.freedesktop.impl.portal.Secret" = [ "oo7-portal" ];
+
+    # these advertise the interface but need kwin or powerdevil, and a
+    # backend that accepts the call and never answers hangs the app
+    "org.freedesktop.impl.portal.GlobalShortcuts" = [ "none" ];
+    "org.freedesktop.impl.portal.Inhibit" = [ "none" ];
+    "org.freedesktop.impl.portal.InputCapture" = [ "none" ];
+    "org.freedesktop.impl.portal.RemoteDesktop" = [ "none" ];
+    "org.freedesktop.impl.portal.Wallpaper" = [ "none" ];
   };
 }
