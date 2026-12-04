@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -7,6 +8,7 @@
 {
   programs.ashell = {
     enable = true;
+    package = inputs.qshell.result.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
     settings = {
       layer = "Top";

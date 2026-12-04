@@ -25,6 +25,7 @@ nilla.create (
               "nix-mineral"
               "nixos-core"
               "phantomstyle"
+              "qshell"
               "rtremotesf"
               "stylix"
               "tgexpiry"

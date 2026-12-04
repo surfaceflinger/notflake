@@ -352,6 +352,19 @@
       "url": "https://github.com/surfaceflinger/phantomstyle/archive/f93e69775799794f8a12538c54367a56fcd7b7e5.tar.gz",
       "hash": "sha256-78SIB0SOWB7ICJAuwWhakqp8RkbbDi1GCF6uqMPwT40="
     },
+    "qshell": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "surfaceflinger",
+        "repo": "qshell"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "3a80f90079f5c71c6e80c63839a9aaf70b2c5de8",
+      "url": "https://github.com/surfaceflinger/qshell/archive/3a80f90079f5c71c6e80c63839a9aaf70b2c5de8.tar.gz",
+      "hash": "sha256-0PP+uVuBpMdPXwP9BqXslhAq1ONwAmBjgxFvEXmBIao="
+    },
     "qt-agent-skills": {
       "type": "Git",
       "repository": {
