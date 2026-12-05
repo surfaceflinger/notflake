@@ -18,7 +18,6 @@ let
   '';
 in
 {
-  # other software
   environment.systemPackages = with pkgs; [
     # cli/tui tools
     _7zz

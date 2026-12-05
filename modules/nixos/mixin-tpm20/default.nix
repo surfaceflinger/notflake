@@ -5,5 +5,5 @@
     tctiEnvironment.enable = true;
   };
 
-  users.groups."tss".members = config.users.groups."wheel".members;
+  users.groups.tss.members = config.users.groups.wheel.members;
 }

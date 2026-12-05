@@ -1,8 +1,7 @@
 { pkgs, ... }: {
   services.chrony = {
     enable = true;
-    # ntppool1 is a single server, but nixpkgs emits `pool` for any name
-    # containing "pool"; it stays in extraConfig below.
+    # nixpkgs emits `pool` for any name containing "pool", so ntppool1 stays in extraConfig
     servers = [
       "time.cloudflare.com"
       "nts.netnod.se"
@@ -10,17 +9,12 @@
       "time.dfm.dk"
       "time.cifelli.xyz"
     ];
-    serverOption = "iburst";
     enableNTS = true;
+    enableRTCTrimming = false;
     extraFlags = [
       "-F 1"
       "-r"
     ];
-    enableRTCTrimming = false;
-    makestep = {
-      threshold = 1.0;
-      limit = 3;
-    };
     extraConfig = ''
       server ntppool1.time.nl iburst nts
 

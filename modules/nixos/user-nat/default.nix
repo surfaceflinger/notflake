@@ -19,7 +19,10 @@
       "wheel"
     ];
     openssh.authorizedKeys.keys =
-      ../../../keys/nat.ssh.keys |> builtins.readFile |> lib.strings.splitString "\n";
+      ../../../keys/nat.ssh.keys
+      |> builtins.readFile
+      |> lib.trim
+      |> lib.strings.splitString "\n";
     packages =
       with pkgs;
       [
@@ -65,13 +68,13 @@
         # misc
         android-tools
         binsider
-        inputs.kagi-cli.result.packages."${pkgs.stdenv.hostPlatform.system}".default
+        inputs.kagi-cli.result.packages.${pkgs.stdenv.hostPlatform.system}.default
         nodejs
         python3Packages.python
       ];
   };
 
-  home-manager.users.nat = { ... }: {
+  home-manager.users.nat = {
     imports = [
       homeModules.common
     ]
@@ -90,7 +93,6 @@
     systemd.user.tmpfiles.rules = [ "D %h/Downloads 0700 - - -" ];
   };
 
-  # crypto hw wallets!
   hardware.ledger.enable = config.xdg.portal.enable;
   services.trezord.enable = config.xdg.portal.enable;
 }

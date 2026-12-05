@@ -10,6 +10,8 @@
     nixosModules.mixin-baremetal
   ];
 
+  nixpkgs.hostPlatform = "x86_64-linux";
+
   boot = {
     extraModulePackages = [ config.boot.kernelPackages.zenpower ];
     kernelModules = [

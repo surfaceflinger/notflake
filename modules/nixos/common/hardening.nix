@@ -29,17 +29,16 @@
       network.tcp-window-scaling = true;
       system = {
         minimize-swapping = false;
-        # preset "maximum" enables the deprecated secure-chrony module; null opts out
-        # while common/chrony.nix owns the chrony configuration
+        # opt out of preset "maximum"'s deprecated secure-chrony in favor of common/chrony.nix
         secure-chrony = null;
       };
     };
     filesystems = {
       special."/proc".options.hidepid = lib.mkForce false;
       normal = {
-        "/home".options."bind" = false;
+        "/home".options.bind = false;
         "/srv".enable = lib.mkForce false;
-        "/var/log".options."bind" = false;
+        "/var/log".options.bind = false;
       };
     };
   };

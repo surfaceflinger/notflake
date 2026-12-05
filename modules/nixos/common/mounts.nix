@@ -16,7 +16,7 @@
     fsType = "none";
   })
   // lib.genAttrs [ "/nix" "/etc/ssh" "/home" "/var/log" "/var/lib" ] (fs: {
-    device = "${config.networking.hostName}/NixOS${lib.optionalString (fs != "/") fs}";
+    device = "${config.networking.hostName}/NixOS${fs}";
     fsType = "zfs";
     options = [ "zfsutil" ];
   });

@@ -1,7 +1,6 @@
 { inputs, lib, ... }: {
   programs.nano = {
     enable = true;
-    syntaxHighlight = true;
     nanorc = ''
       set autoindent
       set constantshow

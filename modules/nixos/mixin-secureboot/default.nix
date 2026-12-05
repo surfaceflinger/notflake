@@ -1,7 +1,6 @@
-{ lib, pkgs, ... }: {
+{ pkgs, ... }: {
   boot.loader.limine = {
-    # secure boot requires the editor off, while common/boot.nix turns it on
-    enableEditor = lib.mkForce false;
+    enableEditor = false;
 
     secureBoot = {
       enable = true;

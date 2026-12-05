@@ -13,8 +13,8 @@ _: {
       system.multilib = true;
     };
     filesystems.normal = {
-      "/home".options."noexec" = false;
-      "/tmp".options."noexec" = false;
+      "/home".options.noexec = false;
+      "/tmp".options.noexec = false;
     };
   };
 }

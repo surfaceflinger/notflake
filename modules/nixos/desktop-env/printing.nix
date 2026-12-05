@@ -4,6 +4,9 @@
   pkgs,
   ...
 }:
+let
+  host = "skogsduva";
+in
 {
   services.printing = {
     enable = true;
@@ -15,7 +18,7 @@
   hardware.printers = {
     ensureDefaultPrinter = "Library";
     ensurePrinters = lib.singleton {
-      deviceUri = "ipp://skogsduva/ipp/print";
+      deviceUri = "ipp://${host}/ipp/print";
       model = "everywhere";
       name = "Library";
       ppdOptions = {
@@ -36,12 +39,12 @@
     startAt = "*-*-* *:05:00";
 
     script = lib.mkBefore ''
-      if ! ${lib.getExe pkgs.curl} "skogsduva:631" &>/dev/null; then
+      if ! ${lib.getExe pkgs.curl} "${host}:631" &>/dev/null; then
         echo "Cannot setup printer. Host is down."
         exit 0
       fi
 
-      if ${pkgs.cups}/bin/lpstat -p ${config.hardware.printers.ensureDefaultPrinter} &>/dev/null; then
+      if ${lib.getExe' pkgs.cups "lpstat"} -p ${config.hardware.printers.ensureDefaultPrinter} &>/dev/null; then
         echo "Printer already configured."
         exit 0
       fi

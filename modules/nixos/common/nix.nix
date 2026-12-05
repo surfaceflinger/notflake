@@ -14,16 +14,10 @@
     channel.enable = false;
     nixPath = [ "nixpkgs=flake:nixpkgs" ];
     package = pkgs.nixVersions.latest;
-    registry = lib.mapAttrs (name: input: {
-      from = {
-        type = "indirect";
-        id = name;
-      };
-      to = {
-        type = "path";
-        path = input.src;
-      };
-    }) { "nixpkgs" = inputs.nixpkgs; };
+    registry.nixpkgs.to = {
+      type = "path";
+      path = inputs.nixpkgs.src;
+    };
     settings = {
       allowed-users = [ "@users" ];
       auto-allocate-uids = true;

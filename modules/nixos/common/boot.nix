@@ -1,11 +1,10 @@
-_: {
-  # bootloader - hybrid limine installation
+{ lib, ... }: {
   boot.loader = {
     efi.canTouchEfiVariables = false;
     limine = {
       enable = true;
       efiSupport = true;
-      enableEditor = true;
+      enableEditor = lib.mkDefault true;
     };
   };
 }

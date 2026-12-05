@@ -15,5 +15,4 @@ _: {
     before = [ "shutdown.target" ];
     conflicts = [ "shutdown.target" ];
   };
-
 }

@@ -5,7 +5,6 @@ let
   '';
 in
 {
-  environment.shells = [ pkgs.zsh ];
   users.defaultUserShell = pkgs.zsh;
 
   programs.zsh = {
@@ -36,7 +35,7 @@ in
       lsscsi = "${lib.getExe' util-linux "lsblk"} -S";
       lsusb = "${lib.getExe cyme} --lsusb";
       nslookup = lib.getExe doggo;
-      pstree = "${lib.getExe pkgs.procs} --tree";
+      pstree = "${lib.getExe procs} --tree";
       scpi = "${lib.getExe' openssh "scp"} -o IdentitiesOnly=yes";
       sshi = "${lib.getExe' openssh "ssh"} -o IdentitiesOnly=yes";
       traceroute = "${lib.getExe' trippy "trip"} -m pretty";
@@ -45,7 +44,6 @@ in
       whois = lib.getExe rdap;
     };
     interactiveShellInit = ''
-      # legacy shims for tools replaced by modern alternatives
       ps() {
         case "$*" in
           ""|aux|-ef|-e|-A) ${lib.getExe pkgs.procs} ;;
@@ -74,7 +72,7 @@ in
     '';
     promptInit = ''
       stty stop undef # no ctrl-s freeze
-      zstyle ':completion:*' menu select # select-style completions
+      zstyle ':completion:*' menu select
       zstyle ':completion:*' list-colors ''${(s.:.)LS_COLORS}
 
       autoload -Uz vcs_info
@@ -110,7 +108,7 @@ in
       }
 
       print -n '\e[5 q' # beam cursor
-      preexec() { print -n '\e[5 q' ;} # beam cursor
+      preexec() { print -n '\e[5 q' ;}
     '';
   };
 }

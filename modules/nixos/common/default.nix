@@ -37,33 +37,24 @@ in
 
   system.nixos-core.enable = true;
 
-  # override srvos changes
+  # override srvos
   programs.vim.defaultEditor = false;
 
-  # configure cloud-init (enabled where needed)
   systemd.tmpfiles.rules = [ "R /var/lib/cloud" ];
-  services.cloud-init.settings = {
-    random_seed.file = "/dev/null";
-  };
+  services.cloud-init.settings.random_seed.file = "/dev/null";
 
-  # reliability, availability and serviceability
   hardware.rasdaemon.enable = true;
 
-  # openssh everywhere
   services.openssh.enable = true;
 
-  # git
   programs.git = {
     enable = true;
     lfs.enable = true;
   };
 
-  # configure home-manager
   home-manager = {
     backupFileExtension = "backup";
-    useGlobalPkgs = true; # don't create another instance of nixpkgs
-    extraSpecialArgs = {
-      inherit inputs; # forward the inputs
-    };
+    useGlobalPkgs = true;
+    extraSpecialArgs = { inherit inputs; };
   };
 }
