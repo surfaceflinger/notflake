@@ -40,8 +40,7 @@ MAP = {
 
 COLOR = re.compile(r"#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?")
 
-# tdesktop reads a palette as `key: value;` only, so the catppuccin header
-# (name, shortname, dark, wallpaper) has to go
+# tdesktop only accepts `key: value;` entries, so drop the catppuccin header
 HEADER = ("name:", "shortname:", "dark:", "wallpaper:")
 
 
@@ -53,11 +52,6 @@ def normalize(line):
     if not body.endswith(";"):
         body += ";"
     return body + (" " + sep + comment.strip() if sep else "") + "\n"
-
-
-# tdesktop reads a palette as `key: value;` only, so the catppuccin header
-# (name, shortname, dark, wallpaper) has to go
-HEADER = ("name:", "shortname:", "dark:", "wallpaper:")
 
 
 def solid_png(rgb, size=256):
@@ -87,10 +81,11 @@ def hexify(rgb):
 
 def main():
     source, output, palette_path = sys.argv[1:4]
-    palette = {
-        key: tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
-        for key, value in json.loads(open(palette_path).read()).items()
-    }
+    with open(palette_path, encoding="utf-8") as f:
+        palette = {
+            key: tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
+            for key, value in json.load(f).items()
+        }
     accent = hexify(palette["base0D"])
 
     def replace(match):
@@ -100,12 +95,13 @@ def main():
         return "#" + hexify(palette[slot]) + (match.group(2) or "")
 
     lines = []
-    for line in open(source, encoding="utf-8"):
-        if line.startswith(HEADER):
-            continue
-        if line.startswith("ctpAccent:"):
-            line = f"ctpAccent: #{accent};\n"
-        lines.append(normalize(COLOR.sub(replace, line)))
+    with open(source, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith(HEADER):
+                continue
+            if line.startswith("ctpAccent:"):
+                line = f"ctpAccent: #{accent};\n"
+            lines.append(normalize(COLOR.sub(replace, line)))
 
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as theme:
         theme.writestr("colors.tdesktop-theme", "".join(lines))

@@ -2,9 +2,10 @@
   inputs,
   lib,
   python3,
-  runCommand,
+  runCommandLocal,
   writeText,
   colors ? { },
+  ...
 }:
 let
   palette = lib.getAttrs [
@@ -26,10 +27,10 @@ let
     "base0F"
   ] colors;
 in
-if palette == { } then
-  null
+if colors == { } then
+  { }
 else
-  runCommand "telegram-theme.tdesktop-theme"
+  runCommandLocal "telegram-theme.tdesktop-theme"
     {
       nativeBuildInputs = [ python3 ];
       src = "${inputs.catppuccin-telegram.result}/src/mocha/desktop";

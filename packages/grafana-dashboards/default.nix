@@ -8,9 +8,7 @@
 let
   datasourceUid = "skogsduva-prometheus";
 
-  # grafana.com dashboards ask for their prometheus input under a few different
-  # names; resolve all of them, then strip the import metadata so the file
-  # provider can load the dashboard directly.
+  # resolve grafana.com prometheus placeholders and strip import metadata for file provisioning
   placeholder = ''"^[$][{](?i:ds_prometheus|datasource)[}]$"'';
   datasourceVariable = ''"^(?i:ds_prometheus|datasource)$"'';
 

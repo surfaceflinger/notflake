@@ -1,14 +1,16 @@
 {
-  writeShellApplication,
+  coreutils,
   mbuffer,
   python3Packages,
   rage,
+  writeShellApplication,
   ...
 }:
 writeShellApplication {
   name = "swift-backup";
 
   runtimeInputs = [
+    coreutils
     mbuffer
     rage
     (python3Packages.toPythonApplication python3Packages.python-swiftclient)

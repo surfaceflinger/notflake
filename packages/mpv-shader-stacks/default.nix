@@ -21,79 +21,35 @@ let
     "Fast A"
   ];
 
-  # Stacks from Anime4K's low-end and high-end templates.
   anime4kStacks =
-    quality: restore: small: final:
+    quality: restore: small:
     let
       recommendation = if quality == "HQ" then "high end" else "low end";
-      mark = variant: "${quality} ${variant}" |> recommendedMarker anime4kRecommended;
+      mkStack = label: variant: pre: post: {
+        name = "Anime4K ${label} (${variant} ${quality}) (${recommendation})${
+          "${quality} ${variant}" |> recommendedMarker anime4kRecommended
+        }";
+        shaders = [
+          (anime4kShader "Clamp_Highlights")
+        ]
+        ++ map anime4kShader pre
+        ++ anime4kDownscale
+        ++ map anime4kShader (post ++ [ "Upscale_CNN_x2_${small}" ]);
+      };
     in
     [
-      {
-        name = "Anime4K sharp (A ${quality}) (${recommendation})${mark "A"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Restore_CNN_${restore}")
-          (anime4kShader "Upscale_CNN_x2_${restore}")
-        ]
-        ++ anime4kDownscale
-        ++ [ (anime4kShader "Upscale_CNN_x2_${final}") ];
-      }
-      {
-        name = "Anime4K soft (B ${quality}) (${recommendation})${mark "B"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Restore_CNN_Soft_${restore}")
-          (anime4kShader "Upscale_CNN_x2_${restore}")
-        ]
-        ++ anime4kDownscale
-        ++ [ (anime4kShader "Upscale_CNN_x2_${final}") ];
-      }
-      {
-        name = "Anime4K denoise (C ${quality}) (${recommendation})${mark "C"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Upscale_Denoise_CNN_x2_${restore}")
-        ]
-        ++ anime4kDownscale
-        ++ [ (anime4kShader "Upscale_CNN_x2_${final}") ];
-      }
-      {
-        name = "Anime4K double sharp (A+A ${quality}) (${recommendation})${mark "A+A"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Restore_CNN_${restore}")
-          (anime4kShader "Upscale_CNN_x2_${restore}")
-          (anime4kShader "Restore_CNN_${small}")
-        ]
-        ++ anime4kDownscale
-        ++ [ (anime4kShader "Upscale_CNN_x2_${final}") ];
-      }
-      {
-        name = "Anime4K double soft (B+B ${quality}) (${recommendation})${mark "B+B"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Restore_CNN_Soft_${restore}")
-          (anime4kShader "Upscale_CNN_x2_${restore}")
-        ]
-        ++ anime4kDownscale
-        ++ [
-          (anime4kShader "Restore_CNN_Soft_${small}")
-          (anime4kShader "Upscale_CNN_x2_${final}")
-        ];
-      }
-      {
-        name = "Anime4K denoise+sharp (C+A ${quality}) (${recommendation})${mark "C+A"}";
-        shaders = [
-          (anime4kShader "Clamp_Highlights")
-          (anime4kShader "Upscale_Denoise_CNN_x2_${restore}")
-        ]
-        ++ anime4kDownscale
-        ++ [
-          (anime4kShader "Restore_CNN_${small}")
-          (anime4kShader "Upscale_CNN_x2_${final}")
-        ];
-      }
+      (mkStack "sharp" "A" [ "Restore_CNN_${restore}" "Upscale_CNN_x2_${restore}" ] [ ])
+      (mkStack "soft" "B" [ "Restore_CNN_Soft_${restore}" "Upscale_CNN_x2_${restore}" ] [ ])
+      (mkStack "denoise" "C" [ "Upscale_Denoise_CNN_x2_${restore}" ] [ ])
+      (mkStack "double sharp" "A+A"
+        [ "Restore_CNN_${restore}" "Upscale_CNN_x2_${restore}" "Restore_CNN_${small}" ]
+        [ ]
+      )
+      (mkStack "double soft" "B+B"
+        [ "Restore_CNN_Soft_${restore}" "Upscale_CNN_x2_${restore}" ]
+        [ "Restore_CNN_Soft_${small}" ]
+      )
+      (mkStack "denoise+sharp" "C+A" [ "Upscale_Denoise_CNN_x2_${restore}" ] [ "Restore_CNN_${small}" ])
     ];
 
   cunnyTiers = [
@@ -107,73 +63,41 @@ let
       tier = "4x32";
       label = "ultra";
       recommendation = "high end";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "4x24";
       label = "high";
       recommendation = "high-mid";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "4x16";
       label = "medium";
       recommendation = "mid";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "4x12";
       label = "light";
       recommendation = "low-mid";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "3x12";
       label = "lighter";
       recommendation = "low";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "2x12";
       label = "minimal";
       recommendation = "low";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "fast";
       label = "fast";
       recommendation = "very low";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "faster";
       label = "faster";
       recommendation = "very low";
-      variants = [
-        "DS"
-        "SOFT"
-      ];
     }
     {
       tier = "veryfast";
@@ -199,7 +123,10 @@ let
         tier,
         label,
         recommendation,
-        variants,
+        variants ? [
+          "DS"
+          "SOFT"
+        ],
       }:
       map (
         variant:
@@ -213,7 +140,7 @@ let
       ) variants
     );
 
-  stacks = anime4kStacks "HQ" "VL" "M" "M" ++ anime4kStacks "Fast" "M" "S" "S" ++ cunnyStacks;
+  stacks = anime4kStacks "HQ" "VL" "M" ++ anime4kStacks "Fast" "M" "S" ++ cunnyStacks;
 in
 writeTextFile {
   name = "mpv-shader-stacks";

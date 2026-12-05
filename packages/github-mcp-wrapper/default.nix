@@ -13,7 +13,6 @@ writeShellApplication {
   ];
 
   text = ''
-    set -euo pipefail
     token="$(gh auth token)"
     export GITHUB_PERSONAL_ACCESS_TOKEN="$token"
     exec github-mcp-server \
