@@ -1,7 +1,4 @@
-{ lib, ... }: {
-  # throttled owns PL1/PL2 and BD PROCHOT; thermald would apply its own RAPL policy
-  services.thermald.enable = lib.mkForce false;
-
+_: {
   services.throttled = {
     enable = true;
     extraConfig = ''

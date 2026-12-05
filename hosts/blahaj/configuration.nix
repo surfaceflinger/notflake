@@ -27,11 +27,6 @@
     ./storage.nix
   ];
 
-  # base
-  nixpkgs.hostPlatform = "x86_64-linux";
-
-  # bootloader/kernel/modules
-  hardware.enableRedistributableFirmware = true;
   boot = {
     kernelModules = [ "nct6775" ];
     initrd.availableKernelModules = [
@@ -41,19 +36,19 @@
       "usbhid"
       "xhci_pci"
     ];
+    extraModprobeConfig = ''
+      options iwlmvm  power_scheme=1
+      options iwlwifi power_save=0
+    '';
+    # rx7800xt + samsung odyssey g52a flickers on 165hz
+    kernelParams = [ "video=2560x1440@144" ];
   };
-
-  # disable wifi powersaving
-  boot.extraModprobeConfig = ''
-    options iwlmvm  power_scheme=1
-    options iwlwifi power_save=0
-  '';
 
   services.fwupd.enable = true;
 
   hardware.amdgpu.overdrive.enable = true;
 
-  # need this for correct gpu work (capped at 220w tdp by default but it can use 280w)
+  # default power cap is 220w; card is rated for 280w
   services.lact = {
     enable = true;
     settings = {
@@ -69,13 +64,8 @@
     };
   };
 
-  # rx7800xt + samsung odyssey g52a flickers on 165hz
-  boot.kernelParams = [ "video=2560x1440@144" ];
-
-  # openrgb
   services.hardware.openrgb.enable = true;
 
-  # nix-serve-ng binary cache
   networking.firewall.allowedTCPPorts = [ 30909 ];
   services.nix-serve = {
     enable = true;
@@ -92,13 +82,11 @@
     reverse_proxy ${config.services.nix-serve.bindAddress}:${toString config.services.nix-serve.port}
   '';
 
-  # gpu-screen-recorder
   programs.gpu-screen-recorder.enable = true;
-  environment.systemPackages = with pkgs; [ gpu-screen-recorder-gtk ];
+  environment.systemPackages = [ pkgs.gpu-screen-recorder-gtk ];
 
-  # home-manager
   home-manager.sharedModules = [ ./niri.nix ];
-  home-manager.users.nat = { ... }: {
+  home-manager.users.nat = {
     imports = [ inputs.tgexpiry.result.homeModules.tgexpiry ];
 
     # external media pool; the - prefix tolerates paths that are not mounted

@@ -9,7 +9,6 @@
     "${inputs.nixos-hardware.result}/common/pc"
     "${inputs.nixos-hardware.result}/common/pc/ssd"
     ../../modules/nixos/desktop-env/networkmanager.nix
-    ../../modules/nixos/desktop-env/pipewire.nix
     ./mopidy.nix
     nixosModules.common
     nixosModules.mixin-www
@@ -19,10 +18,8 @@
     ./storage.nix
   ];
 
-  # base
   nixpkgs.hostPlatform = "x86_64-linux";
 
-  # bootloader/kernel/modules
   hardware.enableRedistributableFirmware = true;
   boot = {
     loader.limine = {
@@ -39,11 +36,9 @@
     ];
     kernelModules = [ "kvm-intel" ];
   };
-  # some mitigations arent available on via eden x2 so its pointless
-  # also its literally just a music streamer
+  # via eden x2 lacks hardware support for most cpu mitigations
   nix-mineral.settings.kernel.cpu-mitigations = lib.mkForce "unspecified";
 
-  # allow suspend
   services.logind.settings.Login = {
     HandlePowerKeyLongPress = "poweroff";
     HandlePowerKey = "suspend";

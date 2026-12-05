@@ -15,7 +15,7 @@
   '';
   networking.firewall.allowedTCPPorts = [ 9090 ];
 
-  # allow both darkhttpd and minidlna to see media files.
+  # allow caddy and minidlna to read media files
   systemd.tmpfiles.rules = [
     "d /vol/ikea 0755 nat root - -"
     "d /vol/ikea/Media 0755 nat root - -"

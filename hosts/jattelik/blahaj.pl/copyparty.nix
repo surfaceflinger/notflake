@@ -4,6 +4,10 @@
   pkgs,
   ...
 }:
+let
+  domain = "files.blahaj.pl";
+  port = 3923;
+in
 {
   imports = [ inputs.copyparty.result.nixosModules.default ];
 
@@ -24,8 +28,8 @@
 
     settings = {
       i = "::1";
-      name = "files.blahaj.pl";
-      p = [ 3923 ];
+      name = domain;
+      p = [ port ];
       rproxy = 1;
       http-only = true;
       reflink = true;
@@ -65,9 +69,9 @@
     };
   };
 
-  services.caddy.virtualHosts."files.blahaj.pl".extraConfig = ''
+  services.caddy.virtualHosts.${domain}.extraConfig = ''
     import common
 
-    reverse_proxy http://[::1]:3923
+    reverse_proxy http://[::1]:${toString port}
   '';
 }

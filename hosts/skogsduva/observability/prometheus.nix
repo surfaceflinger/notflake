@@ -17,12 +17,7 @@ let
     "skogsduva"
   ];
 
-  # every target is also marked with the host it runs on, so panels can filter
-  # node, zfs, smartctl and service metrics with the same $host variable
-  hostLabel =
-    host:
-    lib.optionalAttrs (builtins.match "[A-Za-z0-9][A-Za-z0-9_.-]*" host != null) { inherit host; };
-
+  # tag every target with host so panels can filter all exporters by $host
   scrapeJob =
     {
       name,
@@ -36,7 +31,10 @@ let
       job_name = name;
       static_configs = map (host: {
         targets = [ "${host}:${toString port}" ];
-        labels = hostLabel host // labels;
+        labels = {
+          inherit host;
+        }
+        // labels;
       }) hosts;
     }
     // lib.optionalAttrs (path != null) { metrics_path = path; }
@@ -67,7 +65,7 @@ in
 {
   services.prometheus = {
     enable = true;
-    webExternalUrl = "http://prometheus.natalia.ovh/";
+    webExternalUrl = "https://prometheus.natalia.ovh/";
     retentionTime = "31d";
     listenAddress = "[::1]";
     globalConfig = {
@@ -82,8 +80,7 @@ in
             interval = "30s";
             rules = [
               {
-                # ARC is reclaimable, so count all but its minimum as
-                # available; hosts without ZFS fall back to MemAvailable
+                # count reclaimable ARC as available memory; non-ZFS hosts fall back to MemAvailable
                 record = "node:memory_available_with_arc_bytes";
                 expr = "node_memory_MemAvailable_bytes + clamp_min(node_zfs_arc_size - node_zfs_arc_c_min, 0) or node_memory_MemAvailable_bytes";
               }
@@ -141,7 +138,6 @@ in
         hosts = [ jsonExporter.listenAddress ];
         labels.host = config.networking.hostName;
       })
-      # monero goes through the json exporter's probe endpoint
       {
         job_name = "json";
         metrics_path = "/probe";

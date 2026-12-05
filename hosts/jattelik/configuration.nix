@@ -23,11 +23,9 @@
     "virtio_scsi"
   ];
 
-  # base
   nixpkgs.hostPlatform = "aarch64-linux";
 
-  # netcup doesn't provide dhcp
-  # and their metadata service bugs cloud-init out.
+  # netcup has no dhcp and its metadata service breaks cloud-init
   systemd.network.networks."1-wan" = {
     matchConfig.Name = "enp7s0";
     address = [
@@ -38,16 +36,13 @@
       { Gateway = "fe80::1"; }
       { Gateway = "152.53.112.1"; }
     ];
-    # make the routes on this interface a dependency for network-online.target
     linkConfig.RequiredForOnline = "routable";
-    # queue
     cakeConfig = {
       Bandwidth = "2500M";
       PriorityQueueingPreset = "besteffort";
     };
   };
 
-  # tor snowflake proxy
   services.snowflake-proxy = {
     enable = true;
     capacity = 100;
@@ -58,10 +53,8 @@
     ];
   };
 
-  # other software
-  environment.systemPackages = with pkgs; [ archisteamfarm ];
+  environment.systemPackages = [ pkgs.archisteamfarm ];
 
-  # secrets
   age.secrets.googlebackup = {
     file = ../../secrets/googlebackup.age;
     mode = "500";

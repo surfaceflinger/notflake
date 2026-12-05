@@ -3,7 +3,7 @@ let
   bucket = "jattelik-litestream-qxhvhtiw.s3.fr-par.scw.cloud";
 in
 {
-  # cope
+  # needs read access to sqlite dbs owned by multiple service users
   systemd.services.litestream.serviceConfig.User = lib.mkForce "root";
 
   services.litestream = {

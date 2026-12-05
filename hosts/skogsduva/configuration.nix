@@ -27,7 +27,6 @@
     ./storage.nix
   ];
 
-  # bootloader/kernel/modules
   boot.initrd.availableKernelModules = [
     "ahci"
     "ehci_pci"
@@ -43,16 +42,13 @@
     networkConfig.IPv6AcceptRA = lib.mkForce true;
   };
 
-  # xkom telegram bot
   age.secrets.xkomhotshot.file = ../../secrets/xkomhotshot.age;
   services.xkomhotshot = {
     enable = true;
     environmentFile = config.age.secrets.xkomhotshot.path;
   };
 
-  # reverse proxy my printer so its accessible over tailscale
-  # if needed:
-  # lpadmin -p biblioteka -E -v ipp://skogsduva:631/ipp -m everywhere
+  # expose lan printer over tailscale
   services.caddy.virtualHosts.":631".extraConfig = ''
     reverse_proxy BRN3C2AF400C594.lan:631
   '';

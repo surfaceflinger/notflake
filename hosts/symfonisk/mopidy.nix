@@ -1,5 +1,4 @@
 { pkgs, ... }: {
-  # pipewire
   environment.systemPackages = [ pkgs.wiremix ];
   security.rtkit.enable = true;
   services.pipewire = {
@@ -14,7 +13,6 @@
     pipewire.wantedBy = [ "default.target" ];
   };
 
-  # mopidy
   networking.firewall.allowedTCPPorts = [
     6680
     8989

@@ -22,7 +22,6 @@
     ./storage.nix
   ];
 
-  # bootloader/kernel/modules
   boot.initrd = {
     kernelModules = [ "intel_pmc_core" ];
     availableKernelModules = [
@@ -33,7 +32,6 @@
     ];
   };
 
-  # enable xe driver
   hardware.intelgpu.driver = "xe";
   boot.kernelParams = [
     "i915.force_probe=!a721"
@@ -46,7 +44,6 @@
     vdso32 = true;
   };
 
-  # i need angry birds and subway surfers
   virtualisation.waydroid = {
     enable = true;
     package = pkgs.waydroid-nftables;

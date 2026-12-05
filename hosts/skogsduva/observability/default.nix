@@ -1,4 +1,4 @@
-{ ... }: {
+_: {
   imports = [
     ./caddy.nix
     ./grafana.nix

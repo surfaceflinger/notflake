@@ -1,7 +1,4 @@
-{ lib, ... }: {
-  # perf-first: thermald is just another thing that throttles, throttled owns the CPU limits
-  services.thermald.enable = lib.mkForce false;
-
+_: {
   # TLP owns EPP/boost and (where supported) charge thresholds; throttled owns PL1/PL2
   services.tlp.settings = {
     CPU_ENERGY_PERF_POLICY_ON_AC = "performance";

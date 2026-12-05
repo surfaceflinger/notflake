@@ -1,10 +1,4 @@
-{
-  inputs,
-  lib,
-  nixosModules,
-  ...
-}:
-{
+{ inputs, nixosModules, ... }: {
   imports = [
     "${inputs.nixos-hardware.result}/common/pc/ssd"
     "${inputs.nixos-hardware.result}/lenovo/thinkpad/t440p"
@@ -21,9 +15,6 @@
     ./storage.nix
   ];
 
-  home-manager.sharedModules = [ ./niri.nix ];
-
-  # bootloader/kernel/modules
   boot.initrd.availableKernelModules = [
     "ahci"
     "ehci_pci"
@@ -36,7 +27,6 @@
 
   services.fwupd.enable = true;
 
-  # make fan silent
   services.zcfan = {
     enable = true;
     settings = {
@@ -48,5 +38,7 @@
   };
 
   # aspm causes issues on this host
-  services.autoaspm.enable = lib.mkForce false;
+  services.autoaspm.enable = false;
+
+  home-manager.sharedModules = [ ./niri.nix ];
 }
