@@ -5,6 +5,7 @@ let
     color
     color
   ];
+  tui = cmd: "ghostty --class=ashell.tui -e ${cmd}";
 in
 {
   programs = {
@@ -57,12 +58,21 @@ in
   home.packages = [ pkgs.wifitui ];
 
   programs.ashell.settings.settings = {
-    audio_sinks_more_cmd = "ghostty --class=ashell.tui -e wiremix";
-    audio_sources_more_cmd = "ghostty --class=ashell.tui -e wiremix";
-    wifi_more_cmd = "ghostty --class=ashell.tui -e wifitui --theme=$HOME/.config/wifitui/theme.toml";
-    vpn_more_cmd = "ghostty --class=ashell.tui -e nmtui";
-    bluetooth_more_cmd = "ghostty --class=ashell.tui -e bluetuith";
+    audio_sinks_more_cmd = tui "wiremix";
+    audio_sources_more_cmd = tui "wiremix";
+    wifi_more_cmd = tui "wifitui --theme=${config.xdg.configHome}/wifitui/theme.toml";
+    vpn_more_cmd = tui "nmtui";
+    bluetooth_more_cmd = tui "bluetuith";
   };
+
+  programs.niri.settings.window-rules = [
+    {
+      matches = [ { app-id = "^ashell\\.tui$"; } ];
+      open-floating = true;
+      default-column-width.proportion = 0.7;
+      default-window-height.proportion = 0.6;
+    }
+  ];
 
   xdg.configFile."wifitui/theme.toml".source = (pkgs.formats.toml { }).generate "wifitui-theme" {
     Primary = pair c.base0D;

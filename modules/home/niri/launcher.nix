@@ -41,4 +41,13 @@ in
       };
     };
   };
+
+  programs.niri.settings.window-rules = [
+    {
+      matches = [ { app-id = "^com\\.chmouel\\.raffi$"; } ];
+      open-floating = true;
+      default-column-width.proportion = 0.45;
+      default-window-height.proportion = 0.78;
+    }
+  ];
 }

@@ -1,11 +1,25 @@
 { lib, pkgs, ... }:
 let
+  pidof = lib.getExe' pkgs.procps "pidof";
+  systemctl = lib.getExe' pkgs.systemd "systemctl";
+
   lockAndBlank = pkgs.writeShellScript "idle-lock" ''
     niri msg action power-off-monitors
     exec ${lib.getExe pkgs.hyprlock}
   '';
 
-  lockCmd = "${lib.getExe' pkgs.procps "pidof"} hyprlock || ${lockAndBlank}";
+  lockCmd = "${pidof} hyprlock || ${lockAndBlank}";
+
+  suspendWhen =
+    name: glob: value:
+    "${pkgs.writeShellScript name ''
+      for file in ${glob}; do
+        [ -r "$file" ] || continue
+        if [ "$(cat "$file")" = "${value}" ]; then
+          exec ${systemctl} suspend
+        fi
+      done
+    ''}";
 in
 {
   services.hypridle = {
@@ -20,7 +34,7 @@ in
       listener = [
         {
           timeout = 30;
-          on-timeout = "${lib.getExe' pkgs.procps "pidof"} hyprlock && niri msg action power-off-monitors";
+          on-timeout = "${pidof} hyprlock && niri msg action power-off-monitors";
         }
         {
           timeout = 180;
@@ -28,25 +42,11 @@ in
         }
         {
           timeout = 300;
-          on-timeout = "${pkgs.writeShellScript "idle-suspend-battery" ''
-            for status in /sys/class/power_supply/BAT*/status; do
-              [ -r "$status" ] || continue
-              if [ "$(cat "$status")" = "Discharging" ]; then
-                exec ${lib.getExe' pkgs.systemd "systemctl"} suspend
-              fi
-            done
-          ''}";
+          on-timeout = suspendWhen "idle-suspend-battery" "/sys/class/power_supply/BAT*/status" "Discharging";
         }
         {
           timeout = 1200;
-          on-timeout = "${pkgs.writeShellScript "idle-suspend" ''
-            for online in /sys/class/power_supply/*/online; do
-              [ -r "$online" ] || continue
-              if [ "$(cat "$online")" = "1" ]; then
-                exec ${lib.getExe' pkgs.systemd "systemctl"} suspend
-              fi
-            done
-          ''}";
+          on-timeout = suspendWhen "idle-suspend" "/sys/class/power_supply/*/online" "1";
         }
       ];
     };

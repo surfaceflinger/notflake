@@ -4,6 +4,30 @@
   osConfig,
   ...
 }:
+let
+  ashellMsg = cmd: {
+    allow-when-locked = true;
+    action.spawn = [
+      "ashell"
+      "msg"
+      cmd
+    ];
+  };
+
+  workspaceBinds =
+    lib.genList (i: i + 1) 9
+    |> lib.concatMap (n: [
+      {
+        name = "Mod+${toString n}";
+        value.action.focus-workspace = n;
+      }
+      {
+        name = "Mod+Ctrl+${toString n}";
+        value.action.move-column-to-workspace = n;
+      }
+    ])
+    |> builtins.listToAttrs;
+in
 {
   programs.niri.settings.binds = {
     "Mod+R" = {
@@ -26,62 +50,13 @@
     "Mod+Shift+N" = {
       action.spawn-sh = "if systemctl --user is-active --quiet sunsetr; then systemctl --user stop sunsetr; else systemctl --user start sunsetr; fi";
     };
-    "Ctrl+M" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "microphone-toggle-mute"
-      ];
-    };
-    "XF86AudioRaiseVolume" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "volume-up"
-      ];
-    };
-    "XF86AudioLowerVolume" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "volume-down"
-      ];
-    };
-    "XF86AudioMute" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "volume-toggle-mute"
-      ];
-    };
-    "XF86AudioMicMute" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "microphone-toggle-mute"
-      ];
-    };
-    "XF86MonBrightnessUp" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "brightness-up"
-      ];
-    };
-    "XF86MonBrightnessDown" = {
-      allow-when-locked = true;
-      action.spawn = [
-        "ashell"
-        "msg"
-        "brightness-down"
-      ];
-    };
+    "Ctrl+M" = ashellMsg "microphone-toggle-mute";
+    "XF86AudioRaiseVolume" = ashellMsg "volume-up";
+    "XF86AudioLowerVolume" = ashellMsg "volume-down";
+    "XF86AudioMute" = ashellMsg "volume-toggle-mute";
+    "XF86AudioMicMute" = ashellMsg "microphone-toggle-mute";
+    "XF86MonBrightnessUp" = ashellMsg "brightness-up";
+    "XF86MonBrightnessDown" = ashellMsg "brightness-down";
     "Mod+Shift+Slash" = {
       action.show-hotkey-overlay = [ ];
     };
@@ -290,60 +265,6 @@
     "Mod+Ctrl+Shift+WheelScrollUp" = {
       action.move-column-left = [ ];
     };
-    "Mod+1" = {
-      action.focus-workspace = 1;
-    };
-    "Mod+2" = {
-      action.focus-workspace = 2;
-    };
-    "Mod+3" = {
-      action.focus-workspace = 3;
-    };
-    "Mod+4" = {
-      action.focus-workspace = 4;
-    };
-    "Mod+5" = {
-      action.focus-workspace = 5;
-    };
-    "Mod+6" = {
-      action.focus-workspace = 6;
-    };
-    "Mod+7" = {
-      action.focus-workspace = 7;
-    };
-    "Mod+8" = {
-      action.focus-workspace = 8;
-    };
-    "Mod+9" = {
-      action.focus-workspace = 9;
-    };
-    "Mod+Ctrl+1" = {
-      action.move-column-to-workspace = 1;
-    };
-    "Mod+Ctrl+2" = {
-      action.move-column-to-workspace = 2;
-    };
-    "Mod+Ctrl+3" = {
-      action.move-column-to-workspace = 3;
-    };
-    "Mod+Ctrl+4" = {
-      action.move-column-to-workspace = 4;
-    };
-    "Mod+Ctrl+5" = {
-      action.move-column-to-workspace = 5;
-    };
-    "Mod+Ctrl+6" = {
-      action.move-column-to-workspace = 6;
-    };
-    "Mod+Ctrl+7" = {
-      action.move-column-to-workspace = 7;
-    };
-    "Mod+Ctrl+8" = {
-      action.move-column-to-workspace = 8;
-    };
-    "Mod+Ctrl+9" = {
-      action.move-column-to-workspace = 9;
-    };
     "Mod+BracketLeft" = {
       action.consume-or-expel-window-left = [ ];
     };
@@ -427,6 +348,7 @@
       action.power-off-monitors = [ ];
     };
   }
+  // workspaceBinds
   // lib.optionalAttrs osConfig.services.iio-niri.enable {
     "Mod+Shift+B" = {
       action.spawn = [

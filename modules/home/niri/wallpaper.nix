@@ -1,8 +1,12 @@
-{ config, ... }: {
+{ config, ... }:
+let
+  dir = "${config.home.homeDirectory}/Pictures/Wallpapers";
+in
+{
   services.wpaperd = {
     enable = true;
-    settings.default.path = "${config.home.homeDirectory}/Pictures/Wallpapers";
+    settings.default.path = dir;
   };
 
-  systemd.user.tmpfiles.rules = [ "d ${config.home.homeDirectory}/Pictures/Wallpapers 0755 - - -" ];
+  systemd.user.tmpfiles.rules = [ "d ${dir} 0755 - - -" ];
 }

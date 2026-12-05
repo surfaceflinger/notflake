@@ -1,10 +1,17 @@
 { config, ... }:
 let
-  c = config.lib.stylix.colors.withHashtag;
-  argb = color: "0xFF" + builtins.substring 1 6 color;
+  c = config.lib.stylix.colors;
+  argb = color: "0xFF${color}";
 in
 {
   services.hyprpolkitagent.enable = true;
+
+  programs.niri.settings.window-rules = [
+    {
+      matches = [ { app-id = "^hyprpolkitagent$"; } ];
+      open-floating = true;
+    }
+  ];
 
   xdg.configFile."hypr/hyprtoolkit.conf".text = ''
     background = ${argb c.base00}

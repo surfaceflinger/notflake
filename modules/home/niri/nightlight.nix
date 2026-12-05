@@ -1,1 +1,1 @@
-{ services.sunsetr.enable = true; }
+_: { services.sunsetr.enable = true; }
