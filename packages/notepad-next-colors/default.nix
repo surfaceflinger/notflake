@@ -26,13 +26,13 @@ let
     "base0F"
   ] colors;
 in
-if palette == { } then
+if colors == { } then
   notepad-next
 else
   notepad-next.overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ python3 ];
 
     postPatch = (old.postPatch or "") + ''
-      python3 ${./recolor.py} ${writeText "notepad-next-colors.json" (builtins.toJSON palette)} src/languages
+      python3 ${./recolor.py} ${writeText "notepad-next-colors.json" (builtins.toJSON palette)} src
     '';
   })
