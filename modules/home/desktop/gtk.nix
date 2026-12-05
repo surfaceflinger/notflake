@@ -1,8 +1,5 @@
-{ ... }: {
-  imports = [ ./dconf.nix ];
-
-  # gtk4 asks the settings portal for fonts, but luminous only exposes the
-  # appearance keys; read the stylix values from settings.ini instead
+_: {
+  # luminous doesn't expose font keys over the portal, so fall back to settings.ini
   home.sessionVariables = {
     GDK_DEBUG = "default-settings";
     GTK_USE_PORTAL = "1"; # the kde backend serves the file dialog and its places

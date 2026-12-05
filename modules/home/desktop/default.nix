@@ -1,5 +1,8 @@
-{ ... }: {
+_: {
   imports = [
+    ./agents.nix
+    ./antigravity.nix
+    ./dconf.nix
     ./easyeffects.nix
     ./ghostty.nix
     ./gtk.nix
