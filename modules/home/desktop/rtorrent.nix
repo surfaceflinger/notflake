@@ -40,13 +40,11 @@ in
   systemd.user.services.rtorrent = {
     Unit.Description = "rtorrent BitTorrent client";
 
-    # No Install.WantedBy on purpose: the unit is stopped by default.
-    # Start it manually with: systemctl --user start rtorrent
+    # intentionally without Install.WantedBy so it is started manually
     Service = {
       Type = "simple";
-      # rtorrent polls stdin with epoll, which rejects regular files such as
-      # /dev/null, so feed it a pipe and keep rtorrent as the main process.
-      ExecStart = "${lib.getExe pkgs.bash} -c 'exec ${lib.getExe pkgs.rtorrent} -n -o import=${configFile} -o network.scgi.open_local=%t/rtorrent/rtorrent.sock < <(exec ${pkgs.coreutils}/bin/sleep infinity)'";
+      # rtorrent polls stdin with epoll, which rejects /dev/null; feed it a pipe instead
+      ExecStart = "${lib.getExe pkgs.bash} -c 'exec ${lib.getExe pkgs.rtorrent} -n -o import=${configFile} -o network.scgi.open_local=%t/rtorrent/rtorrent.sock < <(exec ${lib.getExe' pkgs.coreutils "sleep"} infinity)'";
       WorkingDirectory = stateDirectory;
 
       # sockets are allocated per category from this ulimit

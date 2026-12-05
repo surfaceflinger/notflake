@@ -14,7 +14,6 @@ in
       monospace-font-name = "${fonts.monospace.name} ${toString fonts.sizes.terminal}";
     };
 
-    # virt-manager
     "org/virt-manager/virt-manager" = {
       xmleditor-enabled = true;
     };

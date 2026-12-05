@@ -5,116 +5,111 @@
   ...
 }:
 let
-  archives = [ "org.kde.ark.desktop" ];
-  browser = [ "Schizofox.desktop" ];
-  docs = [ "org.kde.okular.desktop" ];
-  files = [ "org.kde.dolphin.desktop" ];
-  media = [ "mpv.desktop" ];
-  photos = [ "org.nomacs.ImageLounge.desktop" ];
-  steam = [ "steam.desktop" ];
-  text = [ "NotepadNext.desktop" ];
-  torrents = [ "org.equeim.Rtremotesf.desktop" ];
+  bind = app: mimes: lib.genAttrs mimes (_: [ app ]);
 
-  associations = {
-    # misc
-    "application/json" = browser;
-    "application/x-extension-htm" = browser;
-    "application/x-extension-html" = browser;
-    "application/x-extension-shtml" = browser;
-    "application/x-extension-xht" = browser;
-    "application/x-extension-xhtml" = browser;
-    "application/xhtml+xml" = browser;
-    "inode/directory" = files;
-    "text/html" = browser;
-    "x-scheme-handler/about" = browser;
-    "x-scheme-handler/ftp" = browser;
-    "x-scheme-handler/http" = browser;
-    "x-scheme-handler/https" = browser;
-    "x-scheme-handler/unknown" = browser;
-
-    # apps
-    "application/x-bittorrent" = torrents;
-    "x-scheme-handler/discord" = [ "vesktop.desktop" ];
-    "x-scheme-handler/magnet" = torrents;
-    "x-scheme-handler/slack" = [ "slack.desktop" ];
-    "x-scheme-handler/steamlink" = steam;
-    "x-scheme-handler/steam" = steam;
-    "x-scheme-handler/tg" = [ "org.telegram.desktop.desktop" ];
-
-    # archives
-    "application/gzip" = archives;
-    "application/vnd.rar" = archives;
-    "application/x-7z-compressed" = archives;
-    "application/x-compressed-tar" = archives;
-    "application/x-tar" = archives;
-    "application/x-xz" = archives;
-    "application/zip" = archives;
-    "application/zstd" = archives;
-
-    # audio formats
-    "audio/aac" = media;
-    "audio/aiff" = media;
-    "audio/flac" = media;
-    "audio/mp3" = media;
-    "audio/mp4" = media;
-    "audio/mpeg" = media;
-    "audio/mpegurl" = media;
-    "audio/ogg" = media;
-    "audio/opus" = media;
-    "audio/wav" = media;
-    "audio/webm" = media;
-    "audio/x-aac" = media;
-    "audio/x-aiff" = media;
-    "audio/x-flac" = media;
-    "audio/x-m4a" = media;
-    "audio/x-matroska" = media;
-    "audio/x-mp3" = media;
-    "audio/x-mpegurl" = media;
-    "audio/x-ms-wma" = media;
-    "audio/x-wav" = media;
-
-    # image formats
-    "image/apng" = photos;
-    "image/avif" = photos;
-    "image/bmp" = photos;
-    "image/gif" = photos;
-    "image/heic" = photos;
-    "image/jp2" = photos;
-    "image/jpeg" = photos;
-    "image/jxl" = photos;
-    "image/png" = photos;
-    "image/qoi" = photos;
-    "image/svg+xml" = photos;
-    "image/tiff" = photos;
-    "image/vnd.microsoft.icon" = photos;
-    "image/webp" = photos;
-    "image/x-icon" = photos;
-    "image/x-qoi" = photos;
-
-    # video formats
-    "video/3gpp" = media;
-    "video/mp2t" = media;
-    "video/mp4" = media;
-    "video/mpeg" = media;
-    "video/ogg" = media;
-    "video/quicktime" = media;
-    "video/webm" = media;
-    "video/x-flv" = media;
-    "video/x-m4v" = media;
-    "video/x-matroska" = media;
-    "video/x-msvideo" = media;
-    "video/x-ms-wmv" = media;
-
-    # docs
-    "application/pdf" = docs;
-    "application/vnd.comicbook+zip" = docs;
-    "application/vnd.comicbook-rar" = docs;
-    "application/x-cbr" = docs;
-    "application/x-cbz" = docs;
-    "text/csv" = text;
-    "text/markdown" = text;
-    "text/plain" = text;
-  };
+  associations = lib.mergeAttrsList [
+    (bind "Schizofox.desktop" [
+      "application/json"
+      "application/x-extension-htm"
+      "application/x-extension-html"
+      "application/x-extension-shtml"
+      "application/x-extension-xht"
+      "application/x-extension-xhtml"
+      "application/xhtml+xml"
+      "text/html"
+      "x-scheme-handler/about"
+      "x-scheme-handler/ftp"
+      "x-scheme-handler/http"
+      "x-scheme-handler/https"
+      "x-scheme-handler/unknown"
+    ])
+    (bind "org.kde.dolphin.desktop" [ "inode/directory" ])
+    (bind "org.equeim.Rtremotesf.desktop" [
+      "application/x-bittorrent"
+      "x-scheme-handler/magnet"
+    ])
+    (bind "vesktop.desktop" [ "x-scheme-handler/discord" ])
+    (bind "slack.desktop" [ "x-scheme-handler/slack" ])
+    (bind "steam.desktop" [
+      "x-scheme-handler/steam"
+      "x-scheme-handler/steamlink"
+    ])
+    (bind "org.telegram.desktop.desktop" [ "x-scheme-handler/tg" ])
+    (bind "org.kde.ark.desktop" [
+      "application/gzip"
+      "application/vnd.rar"
+      "application/x-7z-compressed"
+      "application/x-compressed-tar"
+      "application/x-tar"
+      "application/x-xz"
+      "application/zip"
+      "application/zstd"
+    ])
+    (bind "mpv.desktop" [
+      "audio/aac"
+      "audio/aiff"
+      "audio/flac"
+      "audio/mp3"
+      "audio/mp4"
+      "audio/mpeg"
+      "audio/mpegurl"
+      "audio/ogg"
+      "audio/opus"
+      "audio/wav"
+      "audio/webm"
+      "audio/x-aac"
+      "audio/x-aiff"
+      "audio/x-flac"
+      "audio/x-m4a"
+      "audio/x-matroska"
+      "audio/x-mp3"
+      "audio/x-mpegurl"
+      "audio/x-ms-wma"
+      "audio/x-wav"
+      "video/3gpp"
+      "video/mp2t"
+      "video/mp4"
+      "video/mpeg"
+      "video/ogg"
+      "video/quicktime"
+      "video/webm"
+      "video/x-flv"
+      "video/x-m4v"
+      "video/x-matroska"
+      "video/x-msvideo"
+      "video/x-ms-wmv"
+    ])
+    (bind "org.nomacs.ImageLounge.desktop" [
+      "image/apng"
+      "image/avif"
+      "image/bmp"
+      "image/gif"
+      "image/heic"
+      "image/jp2"
+      "image/jpeg"
+      "image/jxl"
+      "image/png"
+      "image/qoi"
+      "image/svg+xml"
+      "image/tiff"
+      "image/vnd.microsoft.icon"
+      "image/webp"
+      "image/x-icon"
+      "image/x-qoi"
+    ])
+    (bind "org.kde.okular.desktop" [
+      "application/pdf"
+      "application/vnd.comicbook+zip"
+      "application/vnd.comicbook-rar"
+      "application/x-cbr"
+      "application/x-cbz"
+    ])
+    (bind "NotepadNext.desktop" [
+      "text/csv"
+      "text/markdown"
+      "text/plain"
+    ])
+  ];
 
   autostart = map pkgs.makeDesktopItem (
     [

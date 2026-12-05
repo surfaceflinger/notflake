@@ -1,4 +1,4 @@
-{ pkgs, ... }: {
+{ lib, pkgs, ... }: {
   programs.git = {
     enable = true;
     lfs.enable = true;
@@ -19,7 +19,7 @@
       pull.rebase = true;
       tag.sort = "version:refname";
       core = {
-        editor = with pkgs; (lib.getExe nano);
+        editor = lib.getExe pkgs.nano;
         whitespace = "trailing-space,space-before-tab,tab-in-indent";
       };
       diff = {

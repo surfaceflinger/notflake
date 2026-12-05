@@ -1,7 +1,6 @@
-{ pkgs, ... }: {
+_: {
   programs.ghostty = {
     enable = true;
-    package = pkgs.ghostty;
 
     settings = {
       gtk-titlebar = false;

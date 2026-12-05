@@ -1,4 +1,9 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
 let
   c = config.lib.stylix.colors;
 in
@@ -20,12 +25,10 @@ in
     };
 
     settings = {
-      # schizofox overrides
       "browser.download.useDownloadDir" = true;
       "browser.uidensity" = 1;
       "dom.event.clipboardevents.enabled" = true;
 
-      # my preferences
       "browser.search.context.loadInBackground" = true;
       "browser.tabs.groups.enabled" = false;
       "browser.tabs.loadBookmarksInBackground" = true;
@@ -33,7 +36,6 @@ in
       "browser.tabs.loadInBackground" = true;
       "toolkit.tabbox.switchByScrolling" = true;
 
-      # theming
       "browser.newtabpage.activity-stream.logowordmark.alwaysVisible" = false;
       "browser.urlbar.scotchBonnet.enableOverride" = false;
       "svg.context-properties.content.enabled" = true;
@@ -42,32 +44,24 @@ in
 
     extensions = {
       enableExtraExtensions = true;
-      extraExtensions = {
-        "{1be309c5-3e4f-4b99-927d-bb500eb4fa88}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/augmented-steam/latest.xpi";
-        "{446900e4-71c2-419f-a6a7-df9c091e268b}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi";
-        "7esoorv3@alefvanoon.anonaddy.me".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/libredirect/latest.xpi";
-        "{a4c4eda4-fb84-4a84-b4a1-f7c1cbf2a1ad}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/refined-github-/latest.xpi";
-        "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/violentmonkey/latest.xpi";
-        "{b5501fd1-7084-45c5-9aa6-567c2fcf5dc6}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/ruffle_rs/latest.xpi";
-        "{cb31ec5d-c49a-4e5a-b240-16c767444f62}".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/indie-wiki-buddy/latest.xpi";
-        "cliget@zaidabdulla.com".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/cliget/latest.xpi";
-        "deArrow@ajay.app".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/dearrow/latest.xpi";
-        "search@kagi.com".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/kagi-search-for-firefox/latest.xpi";
-        "sponsorBlocker@ajay.app".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi";
-        "uBlock0@raymondhill.net".install_url =
-          "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
-      };
+      extraExtensions =
+        {
+          "{1be309c5-3e4f-4b99-927d-bb500eb4fa88}" = "augmented-steam";
+          "{446900e4-71c2-419f-a6a7-df9c091e268b}" = "bitwarden-password-manager";
+          "7esoorv3@alefvanoon.anonaddy.me" = "libredirect";
+          "{a4c4eda4-fb84-4a84-b4a1-f7c1cbf2a1ad}" = "refined-github-";
+          "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" = "violentmonkey";
+          "{b5501fd1-7084-45c5-9aa6-567c2fcf5dc6}" = "ruffle_rs";
+          "{cb31ec5d-c49a-4e5a-b240-16c767444f62}" = "indie-wiki-buddy";
+          "cliget@zaidabdulla.com" = "cliget";
+          "deArrow@ajay.app" = "dearrow";
+          "search@kagi.com" = "kagi-search-for-firefox";
+          "sponsorBlocker@ajay.app" = "sponsorblock";
+          "uBlock0@raymondhill.net" = "ublock-origin";
+        }
+        |> lib.mapAttrs (
+          _: slug: { install_url = "https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi"; }
+        );
     };
 
     misc = {
