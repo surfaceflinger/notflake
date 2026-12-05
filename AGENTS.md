@@ -25,34 +25,33 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   `lock.nix`). Hosts pick it in their `imports`.
 - The niri home session lives in `modules/home/niri`, one file per component
   (`ashell`, `compositor`, `hotkeys`, `idle`, `launcher`, `lock`, `nightlight`,
-  `polkit`, `tui`, `wallpaper`), all pulled in by `default.nix`.
+  `polkit`, `portal`, `tui`, `wallpaper`), all pulled in by `default.nix`.
   `modules/home/desktop/stylix.nix` holds the stylix base config (scheme,
-  cursor, icons, enabled targets) plus niri-flake's stylix target, which
-  paints the niri decorations.
+  cursor, icons, enabled targets), while `modules/home/niri/compositor.nix`
+  imports niri-flake's stylix target to paint niri decorations.
 - The niri config is generated from `programs.niri.settings`
   (niri-flake's home-manager module, `inputs.niri-flake.result.homeModules.config`)
-  against the running niri version (`niri-unstable` package from the same
-  flake, fetched via its cachix cache).
+  against the running niri version (`inputs.niri`).
 - niri accepts a single `binds` node in the whole generated config, so all
   keymaps live in `modules/home/niri/hotkeys.nix` even when the bind belongs
   to another component (ashell IPC keys, the hyprlock bind).
-- niri windows open floating globally; per-component `window-rule` blocks are
-  appended from their own files.
+- Per-component `window-rule` blocks are appended from their own files.
 
 ## Theme
 
 - Everything comes from stylix (`modules/home/desktop/stylix.nix`): the
-  vendored `corduroy-dark` base16 scheme, fonts, cursor, opacity, and
-  `autoEnable = true` with explicit `enable = false` only for mangohud
-  (manual interpolation) and wpaperd (directory cycling).
+  vendored `moss-grey` base16 scheme, fonts, cursor, icons, and
+  `autoEnable = true` with explicit `enable = false` for gnome (dconf owned
+  by `dconf.nix`), mangohud (manual interpolation), and wpaperd (directory
+  cycling).
 - Reference `config.lib.stylix.colors` (`.withHashtag` when the consumer wants
-  `#rrggbb` strings), `config.stylix.fonts.*` and `config.stylix.opacity.*`.
+  `#rrggbb` strings) and `config.stylix.fonts.*`.
 - Do not hardcode UI colors, font names, radii, blur or opacity in a home
-  module. Package names such as the GTK theme (`adw-gtk3`) and icon theme
-  (`Oxygen`) are not colors and may be written literally.
-- Theme consuming configs: ashell, bluetuith, wifitui, raffi, hyprtoolkit, the
-  ghostty theme, niri via niri-flake and the GTK/dconf font and cursor
-  settings.
+  module. Package names such as the icon theme (`oxygen`) are not colors and
+  may be written literally.
+- Theme consuming configs: ashell, bluetuith, wifitui, raffi, hyprtoolkit,
+  ghostty, halloy, k9s, mangohud, notepad-next, opencode, qt6ct, schizofox,
+  telegram, vencord, niri via niri-flake, and GTK/dconf settings.
 
 ## Commands
 
