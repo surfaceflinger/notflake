@@ -352,6 +352,22 @@
       "url": "https://github.com/surfaceflinger/phantomstyle/archive/f93e69775799794f8a12538c54367a56fcd7b7e5.tar.gz",
       "hash": "sha256-78SIB0SOWB7ICJAuwWhakqp8RkbbDi1GCF6uqMPwT40="
     },
+    "ponytail": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitHub",
+        "owner": "DietrichGebert",
+        "repo": "ponytail"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v5.3.3",
+      "revision": "7801d061243d7b753bad0e0b3c057cd250b11755",
+      "url": "https://api.github.com/repos/DietrichGebert/ponytail/tarball/refs/tags/v5.3.3",
+      "hash": "sha256-CY0EifTY0UVc6/FPGVJjEfYEf/8QLsINQmoYYKZYh98="
+    },
     "qshell": {
       "type": "Git",
       "repository": {
