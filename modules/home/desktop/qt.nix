@@ -10,33 +10,35 @@ let
   argb = hex: "#ff${hex}";
 
   # QPalette::ColorRole order (0..21, including NoRole at 17 and Accent at 21)
+  # phantom derives borders and bevels from Window and expects Base < Window < Button
   mkPalette =
     {
       fg,
+      button ? c.base02,
       highlight,
       highlightedText,
     }:
     lib.concatStringsSep ", " (
       map argb [
         fg # WindowText
-        c.base02 # Button
+        button # Button
         c.base04 # Light
         c.base03 # Midlight
-        c.base01 # Dark
+        c.base00 # Dark
         c.base02 # Mid
         fg # Text
         c.base07 # BrightText
         fg # ButtonText
-        c.base01 # Base
-        c.base00 # Window
+        c.base00 # Base
+        c.base01 # Window
         c.base00 # Shadow
         highlight # Highlight
         highlightedText # HighlightedText
         c.base0D # Link
         c.base0E # LinkVisited
-        c.base02 # AlternateBase
+        c.base01 # AlternateBase
         fg # NoRole
-        c.base01 # ToolTipBase
+        c.base02 # ToolTipBase
         c.base05 # ToolTipText
         c.base04 # PlaceholderText
         highlight # Accent
@@ -48,17 +50,17 @@ let
     highlight = c.base0D;
     highlightedText = c.base00;
   };
+  inactivePalette = mkPalette {
+    fg = c.base05;
+    highlight = c.base02;
+    highlightedText = c.base05;
+  };
   disabledPalette = mkPalette {
     fg = c.base03;
+    button = c.base01;
     highlight = c.base02;
-    highlightedText = c.base03;
+    highlightedText = c.base04;
   };
-
-  # qt6ct needs qtbase's plugin dir on the path to find the portal platform theme
-  qtPluginPath = lib.concatStringsSep ":" [
-    "${config.home.profileDirectory}/${pkgs.qt6.qtbase.qtPluginPrefix}"
-    "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}"
-  ];
 in
 {
   imports = [ inputs.phantomstyle.result.homeModules.default ];
@@ -74,12 +76,15 @@ in
     ColorScheme = {
       active_colors = activePalette;
       disabled_colors = disabledPalette;
-      inactive_colors = activePalette;
+      inactive_colors = inactivePalette;
     };
   };
 
-  home.sessionVariables.QT_PLUGIN_PATH = lib.mkForce qtPluginPath;
-  systemd.user.sessionVariables.QT_PLUGIN_PATH = lib.mkForce qtPluginPath;
+  # expose qtbase's portal platform theme and qtsvg's icon/image plugins in the profile
+  home.packages = with pkgs.qt6; [
+    qtbase
+    qtsvg
+  ];
 
   xdg.configFile."kdeglobals".text = lib.generators.toINI { } {
     General.TerminalApplication = "ghostty";
