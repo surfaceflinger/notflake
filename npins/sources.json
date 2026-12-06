@@ -105,6 +105,35 @@
       "url": "https://github.com/dtomvan/dont-track-me.nix/archive/149b01529e57106e4b1fa094e9542d05deec3ffb.tar.gz",
       "hash": "sha256-sM0nQpFMSEgnPfqtMVz/k0WR3wp3GMKpq2gxCEDuyJI="
     },
+    "dragon-media-backend": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitLab",
+        "repo_path": "libraries/dragon-media-backend",
+        "server": "https://invent.kde.org/"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": false,
+      "version": "v0.90.0",
+      "revision": "245a1fc61e88fa403e9661eb47edbd7ca97f2ff0",
+      "url": "https://invent.kde.org/api/v4/projects/libraries%2Fdragon-media-backend/repository/archive.tar.gz?sha=v0.90.0",
+      "hash": "sha256-ZLCv1Z9WyOopo3BVFqRzQCyguOg5zXOMAWU9MDSgpyo="
+    },
+    "elisa": {
+      "type": "Git",
+      "repository": {
+        "type": "GitLab",
+        "repo_path": "nat/elisa",
+        "server": "https://invent.kde.org/"
+      },
+      "branch": "fast-scan",
+      "submodules": false,
+      "revision": "352c62d54ebfba25ae767e1d82e52d143ac0e959",
+      "url": "https://invent.kde.org/api/v4/projects/nat%2Felisa/repository/archive.tar.gz?sha=352c62d54ebfba25ae767e1d82e52d143ac0e959",
+      "hash": "sha256-wdgR80gtD8VJqupzg3ZiTCm6EqQJ2NU7L+JthlnbVC8="
+    },
     "flake-compat": {
       "type": "Git",
       "repository": {
@@ -471,6 +500,19 @@
       "revision": "6f9559743739931afe369c9b904e08e7c6a2531a",
       "url": "https://github.com/daiyosei/xcursor2svg/archive/6f9559743739931afe369c9b904e08e7c6a2531a.tar.gz",
       "hash": "sha256-ccpa7wIWUbH5qqdwLPkYeNfzzk1p4mzQA+af7SYLlJU="
+    },
+    "xdg-desktop-portal-luminous": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "surfaceflinger",
+        "repo": "xdg-desktop-portal-luminous"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "1317ab9b065e34e0bc9ad464ed427da46a28aebd",
+      "url": "https://github.com/surfaceflinger/xdg-desktop-portal-luminous/archive/1317ab9b065e34e0bc9ad464ed427da46a28aebd.tar.gz",
+      "hash": "sha256-np47A/DKchhCXuomqg45X5kVLsaJYiHz61RYm5Vmo7A="
     },
     "xkomhotshot": {
       "type": "Git",

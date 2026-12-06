@@ -41,6 +41,8 @@ nilla.create (
               "agenix"
               "catppuccin-telegram"
               "cunny"
+              "dragon-media-backend"
+              "elisa"
               "miku-cursor"
               "nixos-hardware"
               "oxygen-icons"
@@ -48,6 +50,7 @@ nilla.create (
               "qt-agent-skills"
               "srvos"
               "xcursor2svg"
+              "xdg-desktop-portal-luminous"
             ]
             |> map (name: {
               inherit name;
