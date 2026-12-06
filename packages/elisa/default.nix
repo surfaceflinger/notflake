@@ -39,6 +39,8 @@ let
     ];
 
     cmakeFlags = [ "-DBUILD_TESTING=OFF" ];
+
+    dontWrapQtApps = true;
   };
 in
 kdePackages.elisa.overrideAttrs (old: {
