@@ -8,6 +8,7 @@ _: {
     ./gtk.nix
     ./k9s.nix
     ./mangohud.nix
+    ./mpd.nix
     ./mpv.nix
     ./notepad-next.nix
     ./opencode.nix
