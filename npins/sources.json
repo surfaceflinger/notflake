@@ -309,9 +309,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "274a526859231d19c0de183ffb3b97857461b6c8",
-      "url": "https://github.com/NixOS/nixos-hardware/archive/274a526859231d19c0de183ffb3b97857461b6c8.tar.gz",
-      "hash": "sha256-StunNPOxevK93m78TUXd9/29ICxojoQiyM+wOK4g+wo="
+      "revision": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
+      "url": "https://github.com/NixOS/nixos-hardware/archive/14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1.tar.gz",
+      "hash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk="
     },
     "nixpkgs": {
       "type": "Git",
@@ -322,9 +322,9 @@
       },
       "branch": "natpkgs",
       "submodules": false,
-      "revision": "cd554d16d090da6f049440e15a5bbb062916bd37",
-      "url": "https://github.com/surfaceflinger/nixpkgs/archive/cd554d16d090da6f049440e15a5bbb062916bd37.tar.gz",
-      "hash": "sha256-EUJNtnu1N6ERNt4Y22FaCgDZ8chR3ZGUe9XxUvv6384="
+      "revision": "d56132685f6025284bf1fc93a63a330da6e53ebe",
+      "url": "https://github.com/surfaceflinger/nixpkgs/archive/d56132685f6025284bf1fc93a63a330da6e53ebe.tar.gz",
+      "hash": "sha256-5dEEeEvNsWmf87lUm66c1+QpycM+n3/3WA3Hee+9cGo="
     },
     "oxygen-icons": {
       "type": "Git",
@@ -335,9 +335,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "b4f908403c00f020a9d86db88e4392a5f78243aa",
-      "url": "https://invent.kde.org/api/v4/projects/frameworks%2Foxygen-icons/repository/archive.tar.gz?sha=b4f908403c00f020a9d86db88e4392a5f78243aa",
-      "hash": "sha256-7pRxKwxIEFpjRa12xEqxHfqsEFP9Pd5oDaSNW4PNxKk="
+      "revision": "8472ceb5cb0984bb4d697273afbc11b32b255231",
+      "url": "https://invent.kde.org/api/v4/projects/frameworks%2Foxygen-icons/repository/archive.tar.gz?sha=8472ceb5cb0984bb4d697273afbc11b32b255231",
+      "hash": "sha256-xgeGuRpQBcdpSkVaRRU5CvAU4/c74xFpb3cEX/0q3gs="
     },
     "phantomstyle": {
       "type": "Git",
@@ -479,7 +479,7 @@
         "owner": "surfaceflinger",
         "repo": "xdg-desktop-portal-luminous"
       },
-      "branch": "master",
+      "branch": "settings-interface",
       "submodules": false,
       "revision": "1317ab9b065e34e0bc9ad464ed427da46a28aebd",
       "url": "https://github.com/surfaceflinger/xdg-desktop-portal-luminous/archive/1317ab9b065e34e0bc9ad464ed427da46a28aebd.tar.gz",
