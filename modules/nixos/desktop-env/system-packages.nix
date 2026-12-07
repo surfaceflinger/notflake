@@ -4,7 +4,6 @@
     ffmpegthumbnailer
     kdePackages.ark
     kdePackages.dolphin
-    elisa
     kdePackages.okular
     krita
     mat2

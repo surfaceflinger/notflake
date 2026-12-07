@@ -1,6 +1,1 @@
-{ pkgs, ... }: {
-  home.packages = [
-    pkgs.elisa
-    pkgs.nomacs
-  ];
-}
+{ pkgs, ... }: { home.packages = [ pkgs.nomacs ]; }

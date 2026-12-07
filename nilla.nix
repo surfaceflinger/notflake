@@ -41,8 +41,6 @@ nilla.create (
               "agenix"
               "catppuccin-telegram"
               "cunny"
-              "dragon-media-backend"
-              "elisa"
               "miku-cursor"
               "nixos-hardware"
               "oxygen-icons"
