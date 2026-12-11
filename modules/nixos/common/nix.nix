@@ -5,10 +5,7 @@
   ...
 }:
 {
-  imports = [
-    "${inputs.srvos.result}/shared/mixins/trusted-nix-caches.nix"
-    inputs.chaotic-nyx.result.nixosModules.nyx-cache
-  ];
+  imports = [ "${inputs.srvos.result}/shared/mixins/trusted-nix-caches.nix" ];
 
   nix = {
     channel.enable = false;

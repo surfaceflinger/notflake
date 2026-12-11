@@ -1,13 +1,11 @@
 {
   inputs,
-  lib,
   pkgs,
   ...
 }:
 {
   imports = [
     "${inputs.srvos.result}/nixos/desktop"
-    inputs.chaotic-nyx.result.nixosModules.mesa-git
     ./bluetooth.nix
     ./mdns.nix
     ./networkmanager.nix
@@ -16,13 +14,6 @@
     ./system-packages.nix
     ./unharden.nix
   ];
-
-  chaotic.mesa-git.enable = pkgs.stdenv.hostPlatform.isx86_64;
-
-  # between common's mkDefault and host overrides
-  boot.kernelPackages = lib.mkOverride 500 (
-    if pkgs.stdenv.hostPlatform.isx86_64 then pkgs.linuxPackages_cachyos else pkgs.linuxPackages
-  );
 
   time.timeZone = "Europe/Warsaw";
   location.provider = "geoclue2";

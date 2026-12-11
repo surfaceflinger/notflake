@@ -11,7 +11,7 @@
 
     # media
     ffmpeg-headless
-    yt-dlp_git
+    yt-dlp
 
     # system utilities
     libva-utils

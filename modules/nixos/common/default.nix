@@ -4,10 +4,6 @@
   pkgs,
   ...
 }:
-let
-  # the cachyos kernels and zfs modules are x86_64 only
-  useCachyos = pkgs.stdenv.hostPlatform.isx86_64;
-in
 {
   imports = [
     ./agenix.nix
@@ -16,7 +12,6 @@ in
     ./documentation.nix
     ./hardening.nix
     inputs.home-manager.result.nixosModules.default
-    inputs.chaotic-nyx.result.nixosModules.nyx-overlay
     inputs.nixos-core.result.nixosModules.default
     ./memory.nix
     ./mounts.nix
@@ -30,10 +25,7 @@ in
     ./zsh.nix
   ];
 
-  boot.kernelPackages = lib.mkDefault (
-    if useCachyos then pkgs.linuxPackages_cachyos-server else pkgs.linuxPackages
-  );
-  boot.zfs.package = lib.mkDefault (if useCachyos then pkgs.zfs_cachyos else pkgs.zfs);
+  boot.kernelPackages = lib.mkDefault pkgs.linuxPackages;
 
   system.nixos-core.enable = true;
 
