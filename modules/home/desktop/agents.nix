@@ -5,6 +5,35 @@
   ...
 }:
 let
+  # v2 permissions are ordered; last matching rule wins
+  mkRule = effect: action: resource: { inherit action resource effect; };
+  allow = mkRule "allow";
+  ask = mkRule "ask";
+  deny = mkRule "deny";
+
+  mcpServers = [
+    "context7"
+    "github"
+    "opentofu"
+    "chrome-devtools"
+    "kagi"
+    "probook"
+    "qt-docs"
+  ];
+  cppreferenceTools = [
+    "search_cppreference"
+    "get_cppreference_page"
+  ];
+  webHosts = [
+    "github.com"
+    "raw.githubusercontent.com"
+    "nixos.org"
+    "search.nixos.org"
+    "wiki.nixos.org"
+    "nix.dev"
+    "nix-community.github.io"
+  ];
+
   instructions = ''
     - When you encounter a file reference (e.g., @rules/general.md), read it on a need-to-know basis. They're relevant to the SPECIFIC task at hand.
     - When writing scripts, use nix shell shebangs.
@@ -40,8 +69,8 @@ let
   '';
 
   skills = {
-    qt-cpp-review = "${inputs.qt-agent-skills.result}/skills/qt-cpp-review";
-    qt-qml-review = "${inputs.qt-agent-skills.result}/skills/qt-qml-review";
+    qt-cpp-review = "${pkgs.qt-agent-skills}/skills/qt-cpp-review";
+    qt-qml-review = "${pkgs.qt-agent-skills}/skills/qt-qml-review";
   };
   commitRule =
     example:
@@ -93,6 +122,47 @@ in
       ''
       + commitRule "OpenCode:claude-opus-5-5"
       + instructions;
+
+      settings.permissions = [
+        (ask "*" "*")
+        (allow "external_directory" "/nix/store/*")
+        (allow "external_directory" "/tmp/opencode/*")
+
+        # jew-guard skips read-only tools, so allow them here or every read prompts
+        (allow "read" "*")
+        (deny "read" "*.env")
+        (deny "read" "*.env.*")
+        (allow "read" "*.env.example")
+      ]
+      ++ map (tool: allow tool "*") [
+        "glob"
+        "grep"
+        "skill"
+        "subagent"
+        "question"
+        "jew_workspace"
+        "jew_model"
+        "jew_yolo"
+      ]
+      ++ [
+        # jew-guard judges edits, so its "allow" can skip the prompt
+        (allow "edit" "*")
+        (ask "edit" "*.env")
+        (ask "edit" "*.env.*")
+        (ask "edit" "*.git/*")
+
+        # kagi replaces built-in search
+        (deny "websearch" "*")
+      ]
+      # mcp actions are <server>_<tool>; opencode_* is a plugin namespace and stays ask
+      ++ map (server: allow "${server}_*" "*") mcpServers
+      ++ map (tool: allow "cppreference_${tool}" "*") cppreferenceTools
+      ++ [
+        # jew-guard judges webfetch; unknown hosts stay ask even when jew-guard allows
+        (ask "webfetch" "*")
+      ]
+      ++ map (host: allow "webfetch" "https://${host}/*") (webHosts ++ [ "opencode.ai" ])
+      ++ [ (deny "shell" "git push*") ];
     };
 
     antigravity-cli = {
@@ -103,6 +173,20 @@ in
       ''
       + commitRule "agy:gemini-3.1-pro"
       + instructions;
+
+      permissions = {
+        allow = [
+          "read_file(*)"
+          "write_file(/tmp/opencode)"
+        ]
+        ++ map (server: "mcp(${server}/*)") mcpServers
+        ++ map (tool: "mcp(cppreference/${tool})") cppreferenceTools
+        ++ map (host: "read_url(${host})") webHosts;
+        deny = [
+          "command(git push)"
+          "read_file(.env)"
+        ];
+      };
     };
   };
 }
