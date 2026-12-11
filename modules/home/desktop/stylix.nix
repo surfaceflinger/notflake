@@ -29,18 +29,17 @@
 
     fonts = {
       monospace = {
-        name = "Cascadia Mono PL";
-        package = pkgs.cascadia-code;
+        name = "Fairfax HD";
+        package = pkgs.fairfax-hd;
       };
       sansSerif = {
-        name = "Atkinson Hyperlegible Next";
-        package = pkgs.atkinson-hyperlegible-next;
+        name = "IBM Plex Sans";
+        package = pkgs.ibm-plex;
       };
       serif = {
-        name = "Lora";
-        package = pkgs.lora;
+        name = "Constructium";
+        package = pkgs.constructium;
       };
-      sizes.applications = 12;
       sizes.terminal = 11;
     };
   };
