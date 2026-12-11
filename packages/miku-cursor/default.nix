@@ -1,21 +1,33 @@
 {
+  fetchFromGitHub,
   gawk,
   imagemagick,
-  inputs,
   lib,
   stdenvNoCC,
   xcur2png,
   ...
 }:
 let
+  rev = "319e9ffbe38a6c8f31c7d6ad65c5c9a8337eba7c";
+
   # gnome 51 only renders svg cursors from cursors_scalable/
-  xcursor2svg = inputs.xcursor2svg.result;
+  xcursor2svg = fetchFromGitHub {
+    owner = "daiyosei";
+    repo = "xcursor2svg";
+    rev = "6f9559743739931afe369c9b904e08e7c6a2531a";
+    hash = "sha256-ccpa7wIWUbH5qqdwLPkYeNfzzk1p4mzQA+af7SYLlJU=";
+  };
 in
 stdenvNoCC.mkDerivation {
   pname = "miku-cursor";
-  version = "unstable-${builtins.substring 0 7 inputs.miku-cursor.result.revision}";
+  version = "unstable-${builtins.substring 0 7 rev}";
 
-  src = inputs.miku-cursor.result;
+  src = fetchFromGitHub {
+    owner = "supermariofps";
+    repo = "hatsune-miku-windows-linux-cursors";
+    inherit rev;
+    hash = "sha256-1Rq15Up90Vnn0c7ScgbmRZsc8k70J9pTW+Rtm0xBvGM=";
+  };
 
   nativeBuildInputs = [
     gawk

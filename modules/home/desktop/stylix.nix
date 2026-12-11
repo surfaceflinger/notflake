@@ -16,7 +16,7 @@
     icons = {
       enable = true;
       dark = "oxygen";
-      package = pkgs.oxygen-icons;
+      package = pkgs.kdePackages.oxygen-icons;
     };
 
     base16Scheme = ./moss-grey.yaml;

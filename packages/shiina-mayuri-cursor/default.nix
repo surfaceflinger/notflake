@@ -1,8 +1,8 @@
 {
   coreutils,
+  fetchFromGitHub,
   gawk,
   imagemagick,
-  inputs,
   lib,
   runCommandLocal,
   stdenvNoCC,
@@ -11,7 +11,12 @@
 }:
 let
   # gnome 51 only renders svg cursors from cursors_scalable/
-  xcursor2svg = inputs.xcursor2svg.result;
+  xcursor2svg = fetchFromGitHub {
+    owner = "daiyosei";
+    repo = "xcursor2svg";
+    rev = "6f9559743739931afe369c9b904e08e7c6a2531a";
+    hash = "sha256-ccpa7wIWUbH5qqdwLPkYeNfzzk1p4mzQA+af7SYLlJU=";
+  };
 
   src = runCommandLocal "shiina-mayuris-pixel-cursor.tar.xz" { } ''
     ${coreutils}/bin/base64 -d ${writeText "shiina-mayuris-pixel-cursor.b64" (import ./source.nix)} > $out

@@ -1,5 +1,5 @@
 {
-  inputs,
+  fetchFromGitHub,
   lib,
   python3,
   runCommandLocal,
@@ -8,6 +8,13 @@
   ...
 }:
 let
+  catppuccinTelegram = fetchFromGitHub {
+    owner = "catppuccin";
+    repo = "telegram";
+    rev = "25e4ddb6d16694b46ff7a90d41cce2372ab4c25b";
+    hash = "sha256-j0bl2PLDtOg8PTSi9bUlFdmooiA9FgV42yBq/q+33fI=";
+  };
+
   palette = lib.getAttrs [
     "base00"
     "base01"
@@ -33,7 +40,7 @@ else
   runCommandLocal "telegram-theme.tdesktop-theme"
     {
       nativeBuildInputs = [ python3 ];
-      src = "${inputs.catppuccin-telegram.result}/src/mocha/desktop";
+      src = "${catppuccinTelegram}/src/mocha/desktop";
       palette = writeText "telegram-theme.json" (builtins.toJSON palette);
     }
     ''
