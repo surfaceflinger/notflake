@@ -18,6 +18,7 @@
       merge.conflictstyle = "zdiff3";
       pull.rebase = true;
       tag.sort = "version:refname";
+      url."git@github.com:".insteadOf = "https://github.com/";
       core = {
         editor = lib.getExe pkgs.nano;
         whitespace = "trailing-space,space-before-tab,tab-in-indent";
