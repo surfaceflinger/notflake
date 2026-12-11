@@ -39,16 +39,8 @@ nilla.create (
           rawInputs =
             [
               "agenix"
-              "catppuccin-telegram"
-              "cunny"
-              "miku-cursor"
               "nixos-hardware"
-              "oxygen-icons"
-              "ponytail"
-              "qt-agent-skills"
               "srvos"
-              "xcursor2svg"
-              "xdg-desktop-portal-luminous"
             ]
             |> map (name: {
               inherit name;
@@ -87,9 +79,6 @@ nilla.create (
           nilla-cli = forceOurNixpkgs;
           nilla-utils = forceOurNixpkgs;
         };
-
-      generators.overlays.default.args = { inherit (config) inputs; };
-      generators.packages.settings.args = { inherit (config) inputs; };
 
       generators.project.folder = ./.;
       generators.nixos.args = {
