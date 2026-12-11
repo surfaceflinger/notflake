@@ -37,8 +37,6 @@
 
   hardware.rasdaemon.enable = true;
 
-  services.openssh.enable = true;
-
   programs.git = {
     enable = true;
     lfs.enable = true;
