@@ -81,6 +81,7 @@
     ++ lib.optionals config.xdg.portal.enable [
       ./halloy.nix
       homeModules.desktop
+      homeModules.niri
     ];
 
     programs.git.settings.user = {
