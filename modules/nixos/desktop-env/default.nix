@@ -10,6 +10,7 @@
     ./mdns.nix
     ./networkmanager.nix
     ./printing.nix
+    ./qt.nix
     ./system-packages.nix
     ./unharden.nix
   ];

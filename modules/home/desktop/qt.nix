@@ -80,12 +80,6 @@ in
     };
   };
 
-  # expose qtbase's portal platform theme and qtsvg's icon/image plugins in the profile
-  home.packages = with pkgs.qt6; [
-    qtbase
-    qtsvg
-  ];
-
   xdg.configFile."kdeglobals".text = lib.generators.toINI { } {
     General.TerminalApplication = "ghostty";
     Icons.Theme = config.stylix.icons.dark;
