@@ -12,7 +12,6 @@ _: {
     ./mpv.nix
     ./notepad-next.nix
     ./opencode.nix
-    ./packages.nix
     ./prismlauncher.nix
     ./qt.nix
     ./rtorrent.nix

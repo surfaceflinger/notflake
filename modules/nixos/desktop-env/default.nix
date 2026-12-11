@@ -9,7 +9,6 @@
     ./bluetooth.nix
     ./mdns.nix
     ./networkmanager.nix
-    ./pipewire.nix
     ./printing.nix
     ./system-packages.nix
     ./unharden.nix
