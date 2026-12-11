@@ -40,32 +40,6 @@
       "url": "https://github.com/blahaj-pl/homepage/archive/9a399e18bbc72de4cc225756db313f7961d15306.tar.gz",
       "hash": "sha256-NsUno/DdoNPbWIdm4PpmxRUtAA2NoHrVvCu0q0TE8FE="
     },
-    "catppuccin-telegram": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "catppuccin",
-        "repo": "telegram"
-      },
-      "branch": "main",
-      "submodules": false,
-      "revision": "25e4ddb6d16694b46ff7a90d41cce2372ab4c25b",
-      "url": "https://github.com/catppuccin/telegram/archive/25e4ddb6d16694b46ff7a90d41cce2372ab4c25b.tar.gz",
-      "hash": "sha256-j0bl2PLDtOg8PTSi9bUlFdmooiA9FgV42yBq/q+33fI="
-    },
-    "chaotic-nyx": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "chaotic-cx",
-        "repo": "nyx"
-      },
-      "branch": "nyxpkgs-unstable",
-      "submodules": false,
-      "revision": "02a2808eaaf3c2c57bd9735a37edab17d1e001cd",
-      "url": "https://github.com/chaotic-cx/nyx/archive/02a2808eaaf3c2c57bd9735a37edab17d1e001cd.tar.gz",
-      "hash": "sha256-E2sry2tQ36NKNJRw9ggH866TuDv3V/ueMsF51C4Tf98="
-    },
     "copyparty": {
       "type": "Git",
       "repository": {
@@ -78,19 +52,6 @@
       "revision": "c61965396b3f61c284fc90c49bd22672e2b91a00",
       "url": "https://github.com/9001/copyparty/archive/c61965396b3f61c284fc90c49bd22672e2b91a00.tar.gz",
       "hash": "sha256-N/jDoUCHaGbZfc9jMjxAxjLsc0wbxWsF3ivWR41YOMQ="
-    },
-    "cunny": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "funnyplanter",
-        "repo": "CuNNy"
-      },
-      "branch": "master",
-      "submodules": false,
-      "revision": "906031bb00c15dd6a6bbbaa21c0eb0b724ca8437",
-      "url": "https://github.com/funnyplanter/CuNNy/archive/906031bb00c15dd6a6bbbaa21c0eb0b724ca8437.tar.gz",
-      "hash": "sha256-jTWgR9QpCv6Wl+fR3U8SBS3AJ42HiNB+7F57OKyziDs="
     },
     "dont-track-me": {
       "type": "Git",
@@ -153,22 +114,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "08b7e31f36a9e1edbbe03075e53bf384193cb41d",
-      "url": "https://github.com/numtide/llm-agents.nix/archive/08b7e31f36a9e1edbbe03075e53bf384193cb41d.tar.gz",
-      "hash": "sha256-GdbvJgIiMohnFfsPAjgdZemY50qJgypTSupd6pDVfns="
-    },
-    "miku-cursor": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "supermariofps",
-        "repo": "hatsune-miku-windows-linux-cursors"
-      },
-      "branch": "main",
-      "submodules": false,
-      "revision": "319e9ffbe38a6c8f31c7d6ad65c5c9a8337eba7c",
-      "url": "https://github.com/supermariofps/hatsune-miku-windows-linux-cursors/archive/319e9ffbe38a6c8f31c7d6ad65c5c9a8337eba7c.tar.gz",
-      "hash": "sha256-1Rq15Up90Vnn0c7ScgbmRZsc8k70J9pTW+Rtm0xBvGM="
+      "revision": "2bc8d3a15ef31587a65e7e3804a087eac103b169",
+      "url": "https://github.com/numtide/llm-agents.nix/archive/2bc8d3a15ef31587a65e7e3804a087eac103b169.tar.gz",
+      "hash": "sha256-Y/M9Gz/HSZfmsW3wlGARfJe+W9x+XY3osBjzOyGcAtw="
     },
     "monero-banlist": {
       "type": "Git",
@@ -179,9 +127,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "adcdced0157a3195ea71a0af2cda0663a3b4103a",
-      "url": "https://github.com/rblaine95/monero-banlist/archive/adcdced0157a3195ea71a0af2cda0663a3b4103a.tar.gz",
-      "hash": "sha256-Hw2h5FdKyV5v3UNQ4Z8L9EpQa/XwyGBB7ETHCb19O/g="
+      "revision": "b8ccc2771e1ee9bcbf74206bc28a0a111e4a7881",
+      "url": "https://github.com/rblaine95/monero-banlist/archive/b8ccc2771e1ee9bcbf74206bc28a0a111e4a7881.tar.gz",
+      "hash": "sha256-oMtdFGaSkNBCSytNiEJslP8o+hj5Icv55ACIUHORMTk="
     },
     "nano-syntax-highlighting": {
       "type": "Git",
@@ -257,9 +205,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "f8053dcb51c6f16ba315c34054fbd508a8c25433",
-      "url": "https://github.com/epireyn/niri-flake/archive/f8053dcb51c6f16ba315c34054fbd508a8c25433.tar.gz",
-      "hash": "sha256-udbKk7K4WX0b6mkzCfjx0geyGbvzbwIO2LUTBuHqScQ="
+      "revision": "3757cd99492a7e2750128f0b3da01a8370b06f5b",
+      "url": "https://github.com/epireyn/niri-flake/archive/3757cd99492a7e2750128f0b3da01a8370b06f5b.tar.gz",
+      "hash": "sha256-2wDHdvYyb7tQQXxJuBCXQQyDi3wPkNNIkqzU7QKO9hI="
     },
     "nix-index-database": {
       "type": "Git",
@@ -283,9 +231,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "be0ae2bc52a82d07c9690bab823d881399a40517",
-      "url": "https://github.com/nix-community/nix-mineral/archive/be0ae2bc52a82d07c9690bab823d881399a40517.tar.gz",
-      "hash": "sha256-KxrEtPFyyoTy2w/TCElsr46Q/Fv1VMf6pF6kB4pHtvU="
+      "revision": "337dbff22c1027ca848e90b8632a699c892d452e",
+      "url": "https://github.com/nix-community/nix-mineral/archive/337dbff22c1027ca848e90b8632a699c892d452e.tar.gz",
+      "hash": "sha256-fSZ/5HfwjoM9i46z/9aFJfuw+inhZUJbjGeC1vBagRo="
     },
     "nixos-core": {
       "type": "Git",
@@ -309,9 +257,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
-      "url": "https://github.com/NixOS/nixos-hardware/archive/14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1.tar.gz",
-      "hash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk="
+      "revision": "0837393fc236f9decb96b58db40e637cef852410",
+      "url": "https://github.com/NixOS/nixos-hardware/archive/0837393fc236f9decb96b58db40e637cef852410.tar.gz",
+      "hash": "sha256-vEeIESsXzY8A7cbv5ZdZ47ManqEcfrxcX6qUUvoxqQU="
     },
     "nixpkgs": {
       "type": "Git",
@@ -322,22 +270,9 @@
       },
       "branch": "natpkgs",
       "submodules": false,
-      "revision": "d56132685f6025284bf1fc93a63a330da6e53ebe",
-      "url": "https://github.com/surfaceflinger/nixpkgs/archive/d56132685f6025284bf1fc93a63a330da6e53ebe.tar.gz",
-      "hash": "sha256-5dEEeEvNsWmf87lUm66c1+QpycM+n3/3WA3Hee+9cGo="
-    },
-    "oxygen-icons": {
-      "type": "Git",
-      "repository": {
-        "type": "GitLab",
-        "repo_path": "frameworks/oxygen-icons",
-        "server": "https://invent.kde.org/"
-      },
-      "branch": "master",
-      "submodules": false,
-      "revision": "8472ceb5cb0984bb4d697273afbc11b32b255231",
-      "url": "https://invent.kde.org/api/v4/projects/frameworks%2Foxygen-icons/repository/archive.tar.gz?sha=8472ceb5cb0984bb4d697273afbc11b32b255231",
-      "hash": "sha256-xgeGuRpQBcdpSkVaRRU5CvAU4/c74xFpb3cEX/0q3gs="
+      "revision": "d7f91f8594dd3efa8a3840ae2d04c8413171fcd3",
+      "url": "https://github.com/surfaceflinger/nixpkgs/archive/d7f91f8594dd3efa8a3840ae2d04c8413171fcd3.tar.gz",
+      "hash": "sha256-EiX/TG2fC9YzJfxeRILv91kKrj8Sa0L3uZmimCaxaiM="
     },
     "phantomstyle": {
       "type": "Git",
@@ -352,22 +287,6 @@
       "url": "https://github.com/surfaceflinger/phantomstyle/archive/2d1637e91fbd9a3c69375963c3112513fe1be783.tar.gz",
       "hash": "sha256-Yu3Pyz7p/ETRI++9Xe5fCfORmbXSU8dYhIFNXwB4PoY="
     },
-    "ponytail": {
-      "type": "GitRelease",
-      "repository": {
-        "type": "GitHub",
-        "owner": "DietrichGebert",
-        "repo": "ponytail"
-      },
-      "pre_releases": false,
-      "version_upper_bound": null,
-      "release_prefix": null,
-      "submodules": false,
-      "version": "v5.3.3",
-      "revision": "7801d061243d7b753bad0e0b3c057cd250b11755",
-      "url": "https://api.github.com/repos/DietrichGebert/ponytail/tarball/refs/tags/v5.3.3",
-      "hash": "sha256-CY0EifTY0UVc6/FPGVJjEfYEf/8QLsINQmoYYKZYh98="
-    },
     "qshell": {
       "type": "Git",
       "repository": {
@@ -377,22 +296,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "c745548b22612b20f5efb0006ea63c4dfd5f60cf",
-      "url": "https://github.com/surfaceflinger/qshell/archive/c745548b22612b20f5efb0006ea63c4dfd5f60cf.tar.gz",
-      "hash": "sha256-XKfUCxXDudUemuBcGswYQEWidkcax/LRkK7jfmpuvgI="
-    },
-    "qt-agent-skills": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "TheQtCompanyRnD",
-        "repo": "agent-skills"
-      },
-      "branch": "main",
-      "submodules": false,
-      "revision": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
-      "url": "https://github.com/TheQtCompanyRnD/agent-skills/archive/6b14b705c2cda548cf7d40d0473320ffea5bb642.tar.gz",
-      "hash": "sha256-FJkeSVWCAhJvJjnwDCNUoS5tUSK9XTzyN4q2tTt068g="
+      "revision": "dae79a54b69b15d0ed2ed94ad4f5e88d46ed2c78",
+      "url": "https://github.com/surfaceflinger/qshell/archive/dae79a54b69b15d0ed2ed94ad4f5e88d46ed2c78.tar.gz",
+      "hash": "sha256-3csCCg2rCgt9z5Z3bVsEo1/0waUI+gJqw8VVxlb43sQ="
     },
     "rtremotesf": {
       "type": "Git",
@@ -429,9 +335,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "4e0da055c73acb4875ab6eef1589d5b16c0a2922",
-      "url": "https://github.com/nix-community/srvos/archive/4e0da055c73acb4875ab6eef1589d5b16c0a2922.tar.gz",
-      "hash": "sha256-VWC4cx6aV2pbO+t7Qg/mbIpwas2OzC1e6CWjjeoxH+w="
+      "revision": "4fd981efb2b0030ebd00eeefd1d3ab3d49105f82",
+      "url": "https://github.com/nix-community/srvos/archive/4fd981efb2b0030ebd00eeefd1d3ab3d49105f82.tar.gz",
+      "hash": "sha256-x6+PQeQCvSdMKkxQk+F8Mgw56ZEl+lu7xIq7k09DANI="
     },
     "stylix": {
       "type": "Git",
@@ -442,9 +348,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "2cb86ec704362b44bac4e3659af05f0b7c875217",
-      "url": "https://github.com/nix-community/stylix/archive/2cb86ec704362b44bac4e3659af05f0b7c875217.tar.gz",
-      "hash": "sha256-EL5vU9eD5SHjqjgd7XnTiAUGw2YQWBXVftq3Q709tFw="
+      "revision": "e58bc9045048a20e8e69198b698924c3eac045e5",
+      "url": "https://github.com/nix-community/stylix/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz",
+      "hash": "sha256-36R2EmHGmBeV716Au00MlA5Jwnf3nPrmLb2u4BNghdQ="
     },
     "tgexpiry": {
       "type": "Git",
@@ -458,32 +364,6 @@
       "revision": "8e1e28ffe325262d2a632125b39d782f79fd7065",
       "url": "https://github.com/surfaceflinger/tgexpiry/archive/8e1e28ffe325262d2a632125b39d782f79fd7065.tar.gz",
       "hash": "sha256-MTVcDrrOV4iL/lkBJ/1wzeN2qFqmmIyQl2W3n6ptyXs="
-    },
-    "xcursor2svg": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "daiyosei",
-        "repo": "xcursor2svg"
-      },
-      "branch": "master",
-      "submodules": false,
-      "revision": "6f9559743739931afe369c9b904e08e7c6a2531a",
-      "url": "https://github.com/daiyosei/xcursor2svg/archive/6f9559743739931afe369c9b904e08e7c6a2531a.tar.gz",
-      "hash": "sha256-ccpa7wIWUbH5qqdwLPkYeNfzzk1p4mzQA+af7SYLlJU="
-    },
-    "xdg-desktop-portal-luminous": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "surfaceflinger",
-        "repo": "xdg-desktop-portal-luminous"
-      },
-      "branch": "settings-interface",
-      "submodules": false,
-      "revision": "1317ab9b065e34e0bc9ad464ed427da46a28aebd",
-      "url": "https://github.com/surfaceflinger/xdg-desktop-portal-luminous/archive/1317ab9b065e34e0bc9ad464ed427da46a28aebd.tar.gz",
-      "hash": "sha256-np47A/DKchhCXuomqg45X5kVLsaJYiHz61RYm5Vmo7A="
     },
     "xkomhotshot": {
       "type": "Git",
