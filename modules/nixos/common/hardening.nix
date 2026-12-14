@@ -1,5 +1,5 @@
 { inputs, lib, ... }: {
-  imports = [ inputs.nix-mineral.result.nixosModules.nix-mineral ];
+  imports = [ inputs.nix-mineral.nixosModules.nix-mineral ];
 
   nix-mineral = {
     enable = true;

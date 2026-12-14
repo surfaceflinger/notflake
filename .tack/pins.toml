@@ -1,0 +1,139 @@
+# tack pins; edit with tack add/rm or by hand, lock with tack update
+[tack]
+# resolve and verify inputs lazily like flakes while keeping project evaluation
+# on stable nix
+type = "flake"
+
+[all_follow]
+nixpkgs = "nixpkgs"
+home-manager = "home-manager"
+flake-parts = "flake-parts"
+flake-utils = "flake-utils"
+nixpkgs-lib = "nixpkgs-lib"
+systems = "default"
+
+[groups.core]
+# base OS and fleet inputs updated together
+[groups.desktop]
+# graphical session and desktop packages
+[groups.services]
+# server-only services and data
+
+[inputs.nixpkgs]
+url = "github:surfaceflinger/nixpkgs?ref=natpkgs"
+group = "core"
+
+[inputs.den]
+url = "github:denful/den"
+tag = "v{version}"
+group = "core"
+
+[inputs.import-tree]
+url = "github:denful/import-tree?ref=main"
+group = "core"
+
+[inputs.treefmt-nix]
+url = "github:numtide/treefmt-nix?ref=main"
+group = "core"
+
+[inputs.home-manager]
+url = "github:surfaceflinger/home-manager?ref=naster"
+group = "core"
+
+[inputs.agenix]
+url = "github:ryantm/agenix?ref=main"
+type = "fetch"
+group = "core"
+
+[inputs.nixos-hardware]
+url = "github:NixOS/nixos-hardware?ref=master"
+type = "fetch"
+group = "core"
+
+[inputs.srvos]
+url = "github:nix-community/srvos?ref=main"
+type = "fetch"
+group = "core"
+
+[inputs.nixos-core]
+url = "github:manic-systems/nixos-core?ref=main"
+group = "core"
+
+[inputs.nix-mineral]
+url = "github:nix-community/nix-mineral?ref=main"
+group = "core"
+
+[inputs.nix-index-database]
+url = "github:nix-community/nix-index-database?ref=main"
+group = "core"
+
+[inputs.dont-track-me]
+url = "github:dtomvan/dont-track-me.nix?ref=main"
+group = "core"
+
+[inputs.nano-syntax-highlighting]
+url = "github:galenguyer/nano-syntax-highlighting?ref=master"
+type = "fetch"
+group = "core"
+
+[inputs.niri]
+url = "github:urayde/niri?ref=main"
+group = "desktop"
+
+[inputs.niri-flake]
+url = "github:epireyn/niri-flake?ref=main"
+group = "desktop"
+
+[inputs.stylix]
+url = "github:nix-community/stylix?ref=master"
+group = "desktop"
+
+[inputs.schizofox]
+url = "github:schizofox/schizofox?ref=main"
+group = "desktop"
+
+[inputs.phantomstyle]
+url = "github:surfaceflinger/phantomstyle?ref=master"
+group = "desktop"
+
+[inputs.qshell]
+url = "github:surfaceflinger/qshell?ref=main"
+group = "desktop"
+
+[inputs.kagi-cli]
+url = "github:Microck/kagi-cli?ref=main"
+group = "desktop"
+
+[inputs.llm-agents]
+url = "github:numtide/llm-agents.nix?ref=main"
+group = "desktop"
+
+[inputs.rtremotesf]
+url = "github:surfaceflinger/rtremotesf?ref=master"
+group = "desktop"
+
+[inputs.tgexpiry]
+url = "github:surfaceflinger/tgexpiry?ref=main"
+group = "desktop"
+
+[inputs.xkomhotshot]
+url = "github:surfaceflinger/xkomhotshot?ref=master"
+group = "desktop"
+
+[inputs.autoaspm]
+url = "git+https://git.notthebe.ee/notthebee/AutoASPM?ref=main"
+group = "desktop"
+
+[inputs.copyparty]
+url = "github:9001/copyparty?ref=hovudstraum"
+group = "services"
+
+[inputs.blahajpl-homepage]
+url = "github:blahaj-pl/homepage?ref=main"
+type = "fetch"
+group = "services"
+
+[inputs.monero-banlist]
+url = "github:rblaine95/monero-banlist?ref=master"
+type = "fetch"
+group = "services"

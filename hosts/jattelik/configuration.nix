@@ -1,16 +1,14 @@
-{ nixosModules, pkgs, ... }: {
+{ pkgs, ... }: {
   imports = [
     ./blahaj.pl/copyparty.nix
     ./blahaj.pl/gotosocial.nix
     ./blahaj.pl/wastebin.nix
     ./blahaj.pl/www.nix
     ./litestream.nix
-    nixosModules.common
-    nixosModules.mixin-telemetry
-    nixosModules.mixin-vm
-    nixosModules.mixin-www
-    nixosModules.server
-    nixosModules.user-nat
+    ../../modules/nixos/mixin-telemetry
+    ../../modules/nixos/mixin-vm
+    ../../modules/nixos/mixin-www
+    ../../modules/nixos/server
     ./personal/ipfs.nix
     ./personal/soju.nix
     ./personal/vaultwarden.nix

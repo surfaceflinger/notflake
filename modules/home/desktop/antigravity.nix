@@ -1,6 +1,6 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 let
-  agy = inputs.llm-agents.result.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;
+  agy = pkgs.llm-agents.antigravity-cli;
 in
 {
   home.file.".gemini/config/plugins/ponytail".source = pkgs.ponytail.antigravity;

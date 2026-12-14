@@ -8,7 +8,7 @@
 {
   programs.ashell = {
     enable = true;
-    package = inputs.qshell.result.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    package = inputs.qshell.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
     settings = {
       layer = "Top";

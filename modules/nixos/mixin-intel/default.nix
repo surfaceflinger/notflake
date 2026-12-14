@@ -1,5 +1,5 @@
-{ lib, nixosModules, ... }: {
-  imports = [ nixosModules.mixin-baremetal ];
+{ lib, ... }: {
+  imports = [ ../mixin-baremetal ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
 

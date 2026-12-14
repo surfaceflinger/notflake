@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }: {
   imports = [
-    "${inputs.srvos.result}/nixos/desktop"
+    "${inputs.srvos}/nixos/desktop"
     ./bluetooth.nix
     ./mdns.nix
     ./networkmanager.nix

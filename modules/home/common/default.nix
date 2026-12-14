@@ -2,8 +2,8 @@
   imports = [
     ./git.nix
     ./session-env.nix
-    inputs.dont-track-me.result.homeManagerModules.default
-    inputs.nix-index-database.result.homeModules.nix-index
+    inputs.dont-track-me.homeManagerModules.default
+    inputs.nix-index-database.homeModules.nix-index
   ];
 
   home.stateVersion = "26.11";
@@ -13,7 +13,7 @@
 
   # full nix-index database costs ~180 MiB; the small one is good enough
   programs.nix-index.package =
-    inputs.nix-index-database.result.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db;
+    inputs.nix-index-database.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db;
 
   dont-track-me = {
     enable = true;

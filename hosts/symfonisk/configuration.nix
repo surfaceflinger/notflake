@@ -1,20 +1,12 @@
-{
-  inputs,
-  lib,
-  nixosModules,
-  ...
-}:
-{
+{ inputs, lib, ... }: {
   imports = [
-    "${inputs.nixos-hardware.result}/common/pc"
-    "${inputs.nixos-hardware.result}/common/pc/ssd"
+    "${inputs.nixos-hardware}/common/pc"
+    "${inputs.nixos-hardware}/common/pc/ssd"
     ../../modules/nixos/desktop-env/networkmanager.nix
     ./mopidy.nix
-    nixosModules.common
-    nixosModules.mixin-www
-    nixosModules.server
-    nixosModules.tower
-    nixosModules.user-nat
+    ../../modules/nixos/mixin-www
+    ../../modules/nixos/server
+    ../../modules/nixos/tower
     ./storage.nix
   ];
 

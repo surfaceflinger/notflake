@@ -11,8 +11,7 @@
     ./chrony.nix
     ./documentation.nix
     ./hardening.nix
-    inputs.home-manager.result.nixosModules.default
-    inputs.nixos-core.result.nixosModules.default
+    inputs.nixos-core.nixosModules.default
     ./memory.nix
     ./mounts.nix
     ./nano.nix

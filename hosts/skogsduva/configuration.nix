@@ -2,27 +2,24 @@
   config,
   inputs,
   lib,
-  nixosModules,
   ...
 }:
 {
   imports = [
-    "${inputs.nixos-hardware.result}/common/cpu/intel/haswell"
-    "${inputs.nixos-hardware.result}/common/pc"
-    "${inputs.nixos-hardware.result}/common/pc/ssd"
-    inputs.xkomhotshot.result.nixosModules.default
+    "${inputs.nixos-hardware}/common/cpu/intel/haswell"
+    "${inputs.nixos-hardware}/common/pc"
+    "${inputs.nixos-hardware}/common/pc/ssd"
+    inputs.xkomhotshot.nixosModules.default
     ./media.nix
     ../../modules/nixos/desktop-env/mdns.nix
     ./monero.nix
-    nixosModules.common
-    nixosModules.mixin-intel
-    nixosModules.mixin-secureboot
-    nixosModules.mixin-telemetry
-    nixosModules.mixin-virtualisation
-    nixosModules.mixin-www
-    nixosModules.server
-    nixosModules.tower
-    nixosModules.user-nat
+    ../../modules/nixos/mixin-intel
+    ../../modules/nixos/mixin-secureboot
+    ../../modules/nixos/mixin-telemetry
+    ../../modules/nixos/mixin-virtualisation
+    ../../modules/nixos/mixin-www
+    ../../modules/nixos/server
+    ../../modules/nixos/tower
     ./observability
     ./storage.nix
   ];

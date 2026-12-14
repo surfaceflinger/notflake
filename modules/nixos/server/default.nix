@@ -1,5 +1,5 @@
 { inputs, ... }: {
-  imports = [ "${inputs.srvos.result}/nixos/server" ];
+  imports = [ "${inputs.srvos}/nixos/server" ];
 
   services.prometheus.exporters.node.enabledCollectors = [
     "processes"

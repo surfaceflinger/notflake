@@ -211,50 +211,50 @@ def patch_lua_console(path, p):
 def patch_stylesheet(path, p):
     path.write_text(
         f"""QStatusBar {{
-    border-top: 1px solid {css(p['base02'])};
+    border-top: 1px solid {css(p["base02"])};
 }}
 
 ads--CDockWidgetTab ads--CElidingLabel {{
-    color: {css(p['base05'])};
+    color: {css(p["base05"])};
 }}
 
 ads--CDockWidgetTab {{
-    background: {css(p['base01'])};
+    background: {css(p["base01"])};
     margin-top: 2px;
-    border-left: 1px solid {css(p['base02'])};
-    border-top: 2px solid {css(p['base02'])};
-    border-right: 1px solid {css(p['base02'])};
+    border-left: 1px solid {css(p["base02"])};
+    border-top: 2px solid {css(p["base02"])};
+    border-right: 1px solid {css(p["base02"])};
     padding: 2px 2px 0px 2px;
     border-top-left-radius: 2px;
     border-top-right-radius: 2px;
 }}
 
 ads--CDockWidgetTab[activeTab="true"] {{
-    background: {css(p['base00'])};
-    border-top: 4px solid {css(p['base0E'])};
+    background: {css(p["base00"])};
+    border-top: 4px solid {css(p["base0E"])};
     padding-bottom: 2px;
     margin-top: 1px;
 }}
 
 ads--CDockWidgetTab[focused="true"] {{
-    background: {css(p['base00'])};
-    border-top: 4px solid {css(p['base0D'])};
+    background: {css(p["base00"])};
+    border-top: 4px solid {css(p["base0D"])};
     padding-bottom: 2px;
     margin-top: 1px;
 }}
 
 ads--CDockWidgetTab:hover[activeTab="false"] {{
-    background: {css(p['base02'])};
+    background: {css(p["base02"])};
 }}
 
 ads--CDockAreaTitleBar {{
     background: transparent;
-    border-bottom: 1px solid {css(p['base02'])};
+    border-bottom: 1px solid {css(p["base02"])};
     padding-bottom: 0px;
 }}
 
 ads--CDockWidgetTab[activeTab="false"] QLabel {{
-    color: {css(p['base04'])};
+    color: {css(p["base04"])};
 }}
 
 #tabCloseButton {{
@@ -266,19 +266,19 @@ ads--CDockWidgetTab[activeTab="false"] QLabel {{
 }}
 
 #tabCloseButton:hover {{
-    border: 1px solid {css(p['base08'])};
-    background-color: {css(p['base08'])};
-    color: {css(p['base00'])};
+    border: 1px solid {css(p["base08"])};
+    background-color: {css(p["base08"])};
+    color: {css(p["base00"])};
 }}
 
 #tabCloseButton:pressed {{
-    background: {css(p['base08'])};
+    background: {css(p["base08"])};
 }}
 
 #QuickFindWidget {{
-    border-left: 1px solid {css(p['base02'])};
-    border-right: 1px solid {css(p['base02'])};
-    border-bottom: 3px solid {css(p['base0D'])};
+    border-left: 1px solid {css(p["base02"])};
+    border-right: 1px solid {css(p["base02"])};
+    border-bottom: 3px solid {css(p["base0D"])};
     background: palette(window);
 }}
 """

@@ -1,29 +1,26 @@
 {
   config,
   inputs,
-  nixosModules,
   pkgs,
   ...
 }:
 {
   imports = [
-    "${inputs.nixos-hardware.result}/common/gpu/amd"
-    "${inputs.nixos-hardware.result}/common/pc"
-    "${inputs.nixos-hardware.result}/common/pc/ssd"
+    "${inputs.nixos-hardware}/common/gpu/amd"
+    "${inputs.nixos-hardware}/common/pc"
+    "${inputs.nixos-hardware}/common/pc/ssd"
     ./audio.nix
     ./media.nix
-    nixosModules.common
-    nixosModules.desktop-env
-    nixosModules.mixin-gaming
-    nixosModules.mixin-ryzen
-    nixosModules.mixin-secureboot
-    nixosModules.mixin-telemetry
-    nixosModules.mixin-tpm20
-    nixosModules.mixin-virtualisation
-    nixosModules.mixin-www
-    nixosModules.niri
-    nixosModules.tower
-    nixosModules.user-nat
+    ../../modules/nixos/desktop-env
+    ../../modules/nixos/mixin-gaming
+    ../../modules/nixos/mixin-ryzen
+    ../../modules/nixos/mixin-secureboot
+    ../../modules/nixos/mixin-telemetry
+    ../../modules/nixos/mixin-tpm20
+    ../../modules/nixos/mixin-virtualisation
+    ../../modules/nixos/mixin-www
+    ../../modules/nixos/niri
+    ../../modules/nixos/tower
     ./storage.nix
   ];
 
@@ -85,9 +82,8 @@
   programs.gpu-screen-recorder.enable = true;
   environment.systemPackages = [ pkgs.gpu-screen-recorder-gtk ];
 
-  home-manager.sharedModules = [ ./niri.nix ];
   home-manager.users.nat = {
-    imports = [ inputs.tgexpiry.result.homeModules.tgexpiry ];
+    imports = [ inputs.tgexpiry.homeModules.tgexpiry ];
 
     # external media pool; the - prefix tolerates paths that are not mounted
     systemd.user.services.rtorrent.Service.ReadWritePaths = [

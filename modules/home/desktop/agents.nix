@@ -102,7 +102,7 @@ in
           ];
         };
         kagi = {
-          command = lib.getExe inputs.kagi-cli.result.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          command = lib.getExe inputs.kagi-cli.packages.${pkgs.stdenv.hostPlatform.system}.default;
           args = [
             "mcp"
             "--default-output"

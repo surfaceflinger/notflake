@@ -1,16 +1,14 @@
-{ inputs, nixosModules, ... }: {
+{ inputs, ... }: {
   imports = [
-    "${inputs.nixos-hardware.result}/common/pc/ssd"
-    "${inputs.nixos-hardware.result}/lenovo/thinkpad/t440p"
+    "${inputs.nixos-hardware}/common/pc/ssd"
+    "${inputs.nixos-hardware}/lenovo/thinkpad/t440p"
     ../../modules/nixos/mixin-telemetry/node.nix
-    nixosModules.common
-    nixosModules.desktop-env
-    nixosModules.laptop
-    nixosModules.mixin-gaming
-    nixosModules.mixin-intel
-    nixosModules.mixin-secureboot
-    nixosModules.niri
-    nixosModules.user-nat
+    ../../modules/nixos/desktop-env
+    ../../modules/nixos/laptop
+    ../../modules/nixos/mixin-gaming
+    ../../modules/nixos/mixin-intel
+    ../../modules/nixos/mixin-secureboot
+    ../../modules/nixos/niri
     ./power.nix
     ./storage.nix
   ];
@@ -39,6 +37,4 @@
 
   # aspm causes issues on this host
   services.autoaspm.enable = false;
-
-  home-manager.sharedModules = [ ./niri.nix ];
 }

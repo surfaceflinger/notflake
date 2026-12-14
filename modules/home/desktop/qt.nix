@@ -2,7 +2,6 @@
   config,
   inputs,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -63,7 +62,7 @@ let
   };
 in
 {
-  imports = [ inputs.phantomstyle.result.homeModules.default ];
+  imports = [ inputs.phantomstyle.homeModules.default ];
 
   qt.enableQt5 = false;
 

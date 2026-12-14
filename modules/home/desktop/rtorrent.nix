@@ -31,7 +31,7 @@ let
 in
 {
   home.packages = [
-    inputs.rtremotesf.result.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.rtremotesf.packages.${pkgs.stdenv.hostPlatform.system}.default
     pkgs.rtorrent
   ];
 

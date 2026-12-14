@@ -4,15 +4,27 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Project
 
-- Nilla project, not a flake; `default.nix` imports `nilla.nix`.
-- `npins` pins inputs. `nixpkgs` is `surfaceflinger/natpkgs` master, so pinned
-  revisions may be uncached; prefer evaluating or testing packages against
-  registry nixpkgs when a full build is expensive.
-- Every flake/nilla input must use the project's nixpkgs: add flakes to
-  `nixpkgsOverrides`, and force `nixpkgs.src` for nilla-project inputs.
-- Hosts: `hosts/<host>/configuration.nix`.
-- Shared modules: `modules/nixos/`, `modules/home/`.
-- Packages: `packages/<name>/default.nix` is auto-exposed as `pkgs.<name>`.
+- Tack + Den project, not a flake; `default.nix` evaluates Tack pins and Den
+  modules under `den/`.
+- Tack pins inputs in `.tack/pins.toml` and locks them in
+  `.tack/pins.lock.json`; `.tack/default.nix` is the generated resolver. Use
+  `tack update`, `tack update <group|pin>`, `tack look`, `tack tree`, and
+  `tack dedup`; the CLI is installed via `programs.tack.enable`. Pins are
+  grouped into `core`, `desktop`, and `services`; `[all_follow]` keeps shared
+  flake dependencies on our pins.
+- `nixpkgs` is `surfaceflinger/natpkgs` (`natpkgs` branch), so pinned revisions
+  may be uncached; prefer evaluating or testing packages against registry
+  nixpkgs when a full build is expensive.
+- Tack `flake` pins expose evaluated flake outputs at `inputs.<name>` directly
+  (for example `inputs.stylix.homeModules.stylix`,
+  `inputs.niri.packages.${system}.niri`); `fetch` pins expose raw source trees.
+- Hosts: `den/hosts/<host>.nix` declares the Den host and aspect, while
+  `hosts/<host>/configuration.nix` holds the host NixOS configuration.
+- Shared modules: `modules/nixos/`, `modules/home/`. Den aspects live in `den/`;
+  `den/aspects/core.nix` applies `modules/nixos/common` to every host and
+  `den/users/nat.nix` owns the `nat` user and Home Manager configuration.
+- Packages: `packages/<name>/default.nix` is exposed through `overlay.nix` as
+  `pkgs.<name>` and through the Den packages output.
 
 ## Desktop modules
 
@@ -30,7 +42,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   cursor, icons, enabled targets), while `modules/home/niri/compositor.nix`
   imports niri-flake's stylix target to paint niri decorations.
 - The niri config is generated from `programs.niri.settings`
-  (niri-flake's home-manager module, `inputs.niri-flake.result.homeModules.config`)
+  (niri-flake's home-manager module, `inputs.niri-flake.homeModules.config`)
   against the running niri version (`inputs.niri`).
 - niri accepts a single `binds` node in the whole generated config, so all
   keymaps live in `modules/home/niri/hotkeys.nix` even when the bind belongs
@@ -57,19 +69,23 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 - Evaluate a host:
   ```sh
-  nix eval --raw --impure --expr 'let n = import ./nilla.nix; in n.systems.nixos.blahaj.result.config.system.build.toplevel.drvPath'
+  nix eval --raw --impure --expr 'let n = import ./default.nix; in n.nixosConfigurations.blahaj.config.system.build.toplevel.drvPath'
   ```
 - Build a package with the same pattern, ending at
-  `n.systems.nixos.blahaj.result.pkgs.<name>`.
+  `n.packages.x86_64-linux.<name>`, or `nix build -f . packages.x86_64-linux.<name>`.
 - If the pinned set is uncached, test packages against registry nixpkgs:
   ```sh
   nix build --impure --expr 'let p = import (builtins.getFlake "nixpkgs") {}; in p.callPackage ./packages/<name> {}'
   ```
-- `nilla` only sees git-tracked files; `git add` new files first.
+- Den nh wrappers are available from the non-flake shell:
+  `nix-shell -A den.sh --run '<host> build'` or
+  `nixos-rebuild build --file . -A nixosConfigurations.<host>`.
+- Format with treefmt: `nix run --impure -f . formatter.x86_64-linux -- --ci`
+  (config in `treefmt.nix`, also exposed as `checks.x86_64-linux.formatting`).
 - Validating session configs: building the generated config file runs the
   program's own checker, e.g.
   ```sh
-  nix build --impure --expr 'let n = import ./nilla.nix; in n.systems.nixos.djungelskog.result.config.home-manager.users.nat.xdg.configFile.niri-config.source'
+  nix build --impure --expr 'let n = import ./default.nix; in n.nixosConfigurations.djungelskog.config.home-manager.users.nat.xdg.configFile.niri-config.source'
   ```
   which runs `niri validate`; the same works for `"raffi/raffi.yaml"`
   (schema check) and the ashell TOML.
@@ -85,15 +101,17 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 ## Packages
 
 - Keep packages self-contained: pin sources with `fetchFromGitHub`/`fetchurl`
-  instead of importing `npins` or project inputs.
+  instead of importing Tack or project inputs.
 - New packages should build against registry nixpkgs and run upstream tests if
   present.
 
 ## Checks
 
-- `nixfmt --check -s`; `ruff format --check` for Python; `git diff --check`.
-- Nix cleanup: `statix fix .` (fix lints), `deadnix -e .` (remove dead code),
-  `nixfmt -s .` (strict in-place format).
+- `nix run --impure -f . formatter.x86_64-linux -- --ci` covers `nixfmt`,
+  `deadnix`, `statix`, `ruff-format`, and `shellcheck`; `git diff --check`.
+- `nixfmt --check -s` and `ruff format --check` for standalone checks; Nix
+  cleanup with `statix fix .`, `deadnix -e .`, and `nixfmt -s .` (exclude
+  `.tack/` since it is generated).
 - Evaluate the affected host. Full builds only when the pinned nixpkgs is cached.
 - Do not eval every host by default: evaluate `djungelskog` only, and add another
   host only when the change touches it, since each eval costs about 25s.

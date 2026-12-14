@@ -1,15 +1,11 @@
-{ inputs, pkgs, ... }:
-let
-  niriFlake = inputs.niri-flake.result;
-in
-{
+{ inputs, pkgs, ... }: {
   imports = [
-    niriFlake.homeModules.config
-    niriFlake.homeModules.stylix
+    inputs.niri-flake.homeModules.config
+    inputs.niri-flake.homeModules.stylix
   ];
 
   programs.niri = {
-    package = inputs.niri.result.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+    package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
 
     settings = {
       includes = [
@@ -140,6 +136,6 @@ in
   };
 
   home.packages = [
-    niriFlake.packages.${pkgs.stdenv.hostPlatform.system}.xwayland-satellite-unstable
+    inputs.niri-flake.packages.${pkgs.stdenv.hostPlatform.system}.xwayland-satellite-unstable
   ];
 }

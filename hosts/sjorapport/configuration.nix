@@ -1,23 +1,15 @@
-{
-  inputs,
-  nixosModules,
-  pkgs,
-  ...
-}:
-{
+{ inputs, pkgs, ... }: {
   imports = [
-    "${inputs.nixos-hardware.result}/framework/12-inch/13th-gen-intel"
+    "${inputs.nixos-hardware}/framework/12-inch/13th-gen-intel"
     ../../modules/nixos/mixin-telemetry/node.nix
-    nixosModules.common
-    nixosModules.desktop-env
-    nixosModules.laptop
-    nixosModules.mixin-gaming
-    nixosModules.mixin-intel
-    nixosModules.mixin-secureboot
-    nixosModules.mixin-tpm20
-    nixosModules.mixin-virtualisation
-    nixosModules.niri
-    nixosModules.user-nat
+    ../../modules/nixos/desktop-env
+    ../../modules/nixos/laptop
+    ../../modules/nixos/mixin-gaming
+    ../../modules/nixos/mixin-intel
+    ../../modules/nixos/mixin-secureboot
+    ../../modules/nixos/mixin-tpm20
+    ../../modules/nixos/mixin-virtualisation
+    ../../modules/nixos/niri
     ./power.nix
     ./storage.nix
   ];
@@ -50,6 +42,4 @@
   };
 
   services.iio-niri.enable = true;
-
-  home-manager.sharedModules = [ ./niri.nix ];
 }

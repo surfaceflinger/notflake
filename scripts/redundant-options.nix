@@ -1,7 +1,7 @@
 { host, pathsFile }:
 let
-  n = import ../nilla.nix;
-  system = n.systems.nixos.${host}.result;
+  n = import ../default.nix;
+  system = n.nixosConfigurations.${host};
   inherit (system) lib;
 
   paths = builtins.fromJSON (builtins.readFile pathsFile);

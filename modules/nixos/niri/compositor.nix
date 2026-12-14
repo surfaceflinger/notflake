@@ -1,6 +1,6 @@
 { inputs, pkgs, ... }:
 let
-  niriPkg = inputs.niri.result.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+  niriPkg = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
 in
 {
   environment.systemPackages = [ niriPkg ];

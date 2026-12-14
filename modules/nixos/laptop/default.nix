@@ -5,7 +5,7 @@
   ...
 }:
 {
-  imports = [ "${inputs.nixos-hardware.result}/common/pc/laptop" ];
+  imports = [ "${inputs.nixos-hardware}/common/pc/laptop" ];
 
   services.logind.settings.Login = {
     HandleLidSwitchDocked = "ignore";

@@ -9,7 +9,7 @@ let
   port = 3923;
 in
 {
-  imports = [ inputs.copyparty.result.nixosModules.default ];
+  imports = [ inputs.copyparty.nixosModules.default ];
 
   age.secrets.copyparty-azsurv = {
     file = ../../../secrets/copyparty-azsurv.age;

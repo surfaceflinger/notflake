@@ -1,13 +1,7 @@
-{
-  config,
-  inputs,
-  nixosModules,
-  ...
-}:
-{
+{ config, inputs, ... }: {
   imports = [
-    "${inputs.nixos-hardware.result}/common/cpu/amd/pstate.nix"
-    nixosModules.mixin-baremetal
+    "${inputs.nixos-hardware}/common/cpu/amd/pstate.nix"
+    ../mixin-baremetal
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";

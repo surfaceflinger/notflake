@@ -8,7 +8,7 @@ let
   c = config.lib.stylix.colors;
 in
 {
-  imports = [ inputs.schizofox.result.homeManagerModules.default ];
+  imports = [ inputs.schizofox.homeManagerModules.default ];
 
   home.sessionVariables.BROWSER = "schizofox";
 

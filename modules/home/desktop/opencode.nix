@@ -1,9 +1,4 @@
-{
-  inputs,
-  lib,
-  pkgs,
-  ...
-}:
+{ lib, pkgs, ... }:
 let
   model = "opencode-go/deepseek-v4.1-flash";
 in
@@ -11,13 +6,11 @@ in
   programs.opencode = {
     enable = true;
 
-    package =
-      inputs.llm-agents.result.packages.${pkgs.stdenv.hostPlatform.system}.opencode2.overrideAttrs
-        (old: {
-          postInstall = (old.postInstall or "") + ''
-            ln -s opencode2 $out/bin/opencode
-          '';
-        });
+    package = pkgs.llm-agents.opencode2.overrideAttrs (old: {
+      postInstall = (old.postInstall or "") + ''
+        ln -s opencode2 $out/bin/opencode
+      '';
+    });
 
     cli = {
       theme = {
