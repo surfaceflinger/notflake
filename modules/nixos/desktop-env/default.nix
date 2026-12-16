@@ -29,26 +29,11 @@
 
   fonts = {
     fontconfig.cache32Bit = true;
-    fontconfig.localConf = ''
-      <?xml version='1.0'?>
-      <!DOCTYPE fontconfig SYSTEM 'urn:fontconfig:fonts.dtd'>
-      <fontconfig>
-        <match target="font">
-          <test qual="any" name="family" compare="eq">
-            <string>IBM Plex Sans</string>
-          </test>
-          <edit name="fontfeatures" mode="assign">
-            <string>+ss03</string>
-            <string>-liga</string>
-          </edit>
-        </match>
-      </fontconfig>
-    '';
     packages = with pkgs; [
-      constructium
+      atkinson-hyperlegible-next
+      cascadia-code
       corefonts
-      fairfax-hd
-      ibm-plex
+      lora
       vista-fonts
     ];
   };

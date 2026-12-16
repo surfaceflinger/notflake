@@ -1,0 +1,11 @@
+--- a/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
++++ b/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
+@@ -255,6 +255,7 @@
+ 
+         if(m_style.endsWith(u"gtk2"_s) && dialogs == QLatin1String("gtk3"))
+             dialogs = u"gtk2"_s;
+-        if(keys.contains(dialogs))
++        // the xdg dialog theme makes blocking portal calls during startup
++        if(keys.contains(dialogs) && qEnvironmentVariableIntValue("QT_NO_XDG_DESKTOP_PORTAL") == 0)
+             m_theme.reset(QPlatformThemeFactory::create(dialogs));
+     }

@@ -4,6 +4,13 @@
     kdePackages.xdg-desktop-portal-kde
   ];
 
+  # qt makes blocking host portal calls in the kde backend's constructor,
+  # deadlocking the frontend's startup probe for the 25s dbus timeout
+  systemd.user.services.plasma-xdg-desktop-portal-kde = {
+    overrideStrategy = "asDropin";
+    environment.QT_NO_XDG_DESKTOP_PORTAL = "1";
+  };
+
   xdg.portal.config.niri = {
     default = [
       "luminous"

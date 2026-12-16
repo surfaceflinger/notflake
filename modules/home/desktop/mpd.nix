@@ -20,7 +20,7 @@ in
           ignore_leading_the: true,
           album_art: (
               method: Auto,
-              max_size_px: (width: 0, height: 0),
+              max_size_px: (width: 200, height: 200),
               vertical_align: Center,
               horizontal_align: Center,
           ),
@@ -37,38 +37,18 @@ in
                       direction: Horizontal,
                       panes: [
                           (
-                              size: "40%",
-                              pane: Split(
-                                  direction: Vertical,
-                                  panes: [
-                                      (
-                                          size: "100%",
-                                          borders: "ALL",
-                                          border_symbols: Rounded,
-                                          border_title: [(kind: Text(" Album Art "))],
-                                          border_title_alignment: Center,
-                                          pane: Pane(AlbumArt),
-                                      ),
-                                      (
-                                          size: "8",
-                                          borders: "ALL",
-                                          border_symbols: Rounded,
-                                          border_title: [(kind: Text(" Lyrics "))],
-                                          border_title_alignment: Right,
-                                          pane: Pane(Lyrics),
-                                      ),
-                                  ],
-                              ),
+                              size: "35%",
+                              borders: "ALL",
+                              pane: Pane(AlbumArt),
                           ),
                           (
-                              size: "60%",
+                              size: "65%",
                               pane: Split(
                                   direction: Vertical,
                                   panes: [
                                       (
                                           size: "3",
                                           borders: "ALL",
-                                          border_symbols: Rounded,
                                           pane: Split(
                                               direction: Horizontal,
                                               panes: [
@@ -80,7 +60,6 @@ in
                                       (
                                           size: "100%",
                                           borders: "ALL",
-                                          border_symbols: Rounded,
                                           pane: Split(
                                               direction: Horizontal,
                                               panes: [
@@ -98,72 +77,66 @@ in
               (
                   name: "Artists",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(Artists), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(Artists), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
               (
                   name: "Album Artists",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(AlbumArtists), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(AlbumArtists), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
               (
                   name: "Albums",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(Albums), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(Albums), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
               (
                   name: "Directories",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(Directories), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(Directories), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
               (
                   name: "Playlists",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(Playlists), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(Playlists), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
               (
                   name: "Search",
                   borders: "ALL",
-                  border_symbols: Rounded,
                   pane: Split(
                       size: "100%",
                       direction: Vertical,
                       panes: [
-                          (pane: Pane(Search), size: "100%", borders: "ALL", border_symbols: Rounded),
+                          (pane: Pane(Search), size: "100%", borders: "ALL"),
                       ],
                   ),
               ),
@@ -212,11 +185,13 @@ in
               ends_style: (),
               thumb_style: (fg: "${c.base0D}"),
           ),
-          lyrics: (
-              timestamp: true,
-          ),
       )
     '';
+  };
+
+  services.mpdris2-rs = {
+    enable = true;
+    host = "/run/user/${toString config.home.uid}/mpd.sock";
   };
 
   services.mpd = {

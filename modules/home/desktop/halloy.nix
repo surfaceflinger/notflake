@@ -30,7 +30,8 @@
 
       font = {
         family = config.stylix.fonts.monospace.name;
-        size = lib.mkForce 15;
+        # halloy sizes are px, stylix sizes are pt at 96 dpi
+        size = lib.mkForce (builtins.div (config.stylix.fonts.sizes.terminal * 4 + 1) 3);
       };
 
       actions.sidebar = {

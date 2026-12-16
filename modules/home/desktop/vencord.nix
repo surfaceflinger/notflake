@@ -293,10 +293,6 @@ in
           --font-headline: "${fonts.sansSerif.name}" !important;
           --font-code: "${fonts.monospace.name}" !important;
         }
-
-        body {
-          zoom: 1.07;
-        }
       '';
     };
   };
