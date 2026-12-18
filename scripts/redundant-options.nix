@@ -6,9 +6,19 @@ let
 
   paths = builtins.fromJSON (builtins.readFile pathsFile);
   project = builtins.baseNameOf (toString ../.);
+  rootPrefix = toString ../. + "/";
+
+  # den assigns synthetic "<class>@<aspect>" locations to aspect modules
   isLocal =
     definition:
-    definition.file == "<unknown-file>" || builtins.match ".*-${project}/.*" definition.file != null;
+    let
+      file = definition.file or "";
+    in
+    file == "<unknown-file>"
+    || builtins.match "[^/]+@.*" file != null
+    || lib.hasPrefix rootPrefix file
+    || builtins.match ".*-${project}/.*" file != null;
+
   eq =
     a: b:
     let
@@ -23,7 +33,7 @@ let
     else if builtins.isBool value then
       (if value then "true" else "false")
     else if builtins.isString value || builtins.isInt value || builtins.isFloat value then
-      value
+      toString value
     else
       "<${builtins.typeOf value}>";
 
@@ -45,6 +55,8 @@ let
     lib.optional redundant {
       path = builtins.concatStringsSep "." path;
       value = render value;
+      local = lib.unique (map (definition: definition.file) local);
+      upstream = lib.unique (map (definition: definition.file) upstream);
     };
 in
 builtins.concatMap check paths
