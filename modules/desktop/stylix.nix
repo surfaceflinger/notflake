@@ -1,0 +1,49 @@
+{ inputs, self, ... }: {
+  den.aspects.desktop.homeManager = { pkgs, ... }: {
+    imports = [ inputs.stylix.homeModules.stylix ];
+
+    stylix = {
+      enable = true;
+      autoEnable = true;
+
+      overlays.enable = false;
+
+      targets.gnome.enable = false;
+      targets.mangohud.enable = false;
+      targets.wpaperd.enable = false;
+
+      polarity = "dark";
+
+      icons = {
+        enable = true;
+        dark = "oxygen";
+        package = pkgs.kdePackages.oxygen-icons;
+      };
+
+      base16Scheme = ./moss-grey.yaml;
+
+      cursor = {
+        name = "shiina-mayuri-cursor";
+        package = self.packages.${pkgs.stdenv.hostPlatform.system}.shiina-mayuri-cursor;
+        size = 32;
+      };
+
+      fonts = {
+        monospace = {
+          name = "Cascadia Mono PL";
+          package = pkgs.cascadia-code;
+        };
+        sansSerif = {
+          name = "Atkinson Hyperlegible Next";
+          package = pkgs.atkinson-hyperlegible-next;
+        };
+        serif = {
+          name = "Lora";
+          package = pkgs.lora;
+        };
+        sizes.applications = 12;
+        sizes.terminal = 11;
+      };
+    };
+  };
+}

@@ -1,24 +1,14 @@
 let
-  allPins = import ./.tack { };
-  declared =
-    builtins.attrNames
-      (builtins.fromJSON (builtins.readFile ./.tack/pins.lock.json))."$declared";
-  pins = builtins.listToAttrs (
-    map (name: {
-      inherit name;
-      value = allPins.${name};
-    }) declared
-  );
-  inputs = pins // {
-    inherit self;
-  };
-
-  outputs =
-    (pins.nixpkgs.lib.evalModules {
-      modules = [ (pins.import-tree ./den) ];
-      specialArgs = { inherit inputs self; };
+  inputs =
+    builtins.intersectAttrs (builtins.fromJSON (builtins.readFile ./.tack/pins.lock.json))."$declared"
+      (import ./.tack);
+  self =
+    (inputs.nixpkgs.lib.evalModules {
+      modules = [ (inputs.import-tree ./modules) ];
+      specialArgs = {
+        inherit inputs self;
+        root = ./.;
+      };
     }).config.flake;
-
-  self = outputs;
 in
-outputs
+self

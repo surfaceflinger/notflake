@@ -1,7 +1,7 @@
 {
-  fetchurl,
   jaq,
   lib,
+  remoteSources,
   runCommandLocal,
   ...
 }:
@@ -34,43 +34,7 @@ let
     | select((.title | type) == "string" and .title != "" and (.panels | type) == "array")
   '';
 
-  # bump a revision here and rebuild; the hash mismatch prints the new hash
-  remote = [
-    {
-      id = 1860;
-      revision = 46;
-      uid = "node-exporter-full";
-      hash = "sha256-5Y3cXcU11MkB+U2pZIvD49Wue2946Y4YW86LKJlhzqM=";
-    }
-    {
-      id = 18153;
-      revision = 4;
-      uid = "asus-openwrt-router";
-      hash = "sha256-6MUALz6C+nc5z01pT7K9AkHTsTjSVlc8ec8T/RzrJxw=";
-    }
-    {
-      id = 22870;
-      revision = 3;
-      uid = "caddy";
-      hash = "sha256-T/oImuRQrEGWLlaaMnBVNFNeAoKR1j1IiDoAlGmYnPU=";
-    }
-  ];
-
-  remoteDashboard =
-    {
-      id,
-      revision,
-      uid,
-      hash,
-    }:
-    {
-      inherit uid;
-      src = fetchurl {
-        name = "${uid}.json";
-        url = "https://grafana.com/api/dashboards/${toString id}/revisions/${toString revision}/download";
-        inherit hash;
-      };
-    };
+  remote = lib.mapAttrsToList (uid: src: { inherit uid src; }) remoteSources;
 
   localDashboard = name: {
     uid = lib.removeSuffix ".yaml" (lib.removeSuffix ".yml" name);
@@ -85,7 +49,7 @@ let
     |> builtins.attrNames
     |> map localDashboard;
 
-  dashboards = map remoteDashboard remote ++ local;
+  dashboards = remote ++ local;
 in
 runCommandLocal "grafana-dashboards"
   {
