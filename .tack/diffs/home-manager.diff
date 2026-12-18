@@ -1,0 +1,430 @@
+diff --git a/modules/misc/news/2026/12/2026-12-01_12-00-00.nix b/modules/misc/news/2026/12/2026-12-01_12-00-00.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/misc/news/2026/12/2026-12-01_12-00-00.nix
+@@ -0,0 +1,10 @@
++{ pkgs, ... }:
++{
++  time = "2026-12-01T12:00:00+00:00";
++  condition = pkgs.stdenv.hostPlatform.isLinux;
++  message = ''
++    A new module is available: `services.sunsetr`.
++
++    Sunsetr is a blue light filter for Wayland with smooth transitions.
++  '';
++}
+diff --git a/modules/misc/news/2026/12/2026-12-01_18-54-07.nix b/modules/misc/news/2026/12/2026-12-01_18-54-07.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/misc/news/2026/12/2026-12-01_18-54-07.nix
+@@ -0,0 +1,10 @@
++{ pkgs, ... }:
++{
++  time = "2026-12-01T18:54:07+00:00";
++  condition = pkgs.stdenv.hostPlatform.isLinux;
++  message = ''
++    A new `programs.raffi` module is available for the raffi Wayland launcher,
++    with freeform YAML settings and an optional systemd user service for its
++    background server.
++  '';
++}
+diff --git a/modules/misc/news/2026/12/2026-12-01_19-56-14.nix b/modules/misc/news/2026/12/2026-12-01_19-56-14.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/misc/news/2026/12/2026-12-01_19-56-14.nix
+@@ -0,0 +1,17 @@
++{ config, ... }:
++{
++  time = "2026-12-01T18:56:14+00:00";
++  condition = config.qt.enable;
++  message = ''
++    The `kde` Qt platform theme no longer installs `systemsettings`, which is
++    a standalone Plasma application rather than part of the theme.
++
++    A new option `qt.enableQt5` allows opting out of the Qt5 packages that
++    are auto-detected from `qt.platformTheme.name` and `qt.style.name`, which
++    is useful for a Qt6-only setup. Packages set explicitly in
++    `qt.platformTheme.package` or `qt.style.package` are still installed.
++
++    Styles that only exist for Qt5, such as `bb10dark` and `motif`, warn and
++    install nothing when `qt.enableQt5 = false`.
++  '';
++}
+diff --git a/modules/misc/qt/default.nix b/modules/misc/qt/default.nix
+--- a/modules/misc/qt/default.nix
++++ b/modules/misc/qt/default.nix
+@@ -14,27 +14,17 @@
+ 
+   # Map platform names to their packages.
+   platformPackages = with pkgs; {
+-    adwaita = [
+-      qadwaitadecorations
+-      qadwaitadecorations-qt6
+-    ];
+-    gtk2 = [
+-      libsForQt5.qtstyleplugins
+-      qt6Packages.qt6gtk2
+-    ];
++    adwaita = lib.optionals cfg.enableQt5 [ qadwaitadecorations ] ++ [ qadwaitadecorations-qt6 ];
++    gtk2 = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ] ++ [ qt6Packages.qt6gtk2 ];
+     kde = [
+       kdePackages.kio
+       kdePackages.plasma-integration
+-      kdePackages.systemsettings
+     ];
+-    lxqt = [
++    lxqt = lib.optionals cfg.enableQt5 [
+       lxqt.lxqt-qtplugin
+       lxqt.lxqt-config
+     ];
+-    qtct = [
+-      libsForQt5.qt5ct
+-      qt6Packages.qt6ct
+-    ];
++    qtct = lib.optionals cfg.enableQt5 [ libsForQt5.qt5ct ] ++ [ qt6Packages.qt6ct ];
+   };
+ 
+   # Maps platform theme names to their QT_QPA_PLATFORMTHEME, if necessary.
+@@ -45,41 +35,22 @@
+ 
+   # Maps known lowercase style names to style packages. Non-exhaustive.
+   stylePackages = with pkgs; {
+-    bb10bright = libsForQt5.qtstyleplugins;
+-    bb10dark = libsForQt5.qtstyleplugins;
+-    cleanlooks = libsForQt5.qtstyleplugins;
+-    gtk2 = [
+-      libsForQt5.qtstyleplugins
+-      qt6Packages.qt6gtk2
+-    ];
+-    motif = libsForQt5.qtstyleplugins;
+-    cde = libsForQt5.qtstyleplugins;
+-    plastique = libsForQt5.qtstyleplugins;
++    bb10bright = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
++    bb10dark = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
++    cleanlooks = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
++    gtk2 = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ] ++ [ qt6Packages.qt6gtk2 ];
++    motif = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
++    cde = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
++    plastique = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugins ];
+ 
+-    adwaita = [
+-      adwaita-qt
+-      adwaita-qt6
+-    ];
+-    adwaita-dark = [
+-      adwaita-qt
+-      adwaita-qt6
+-    ];
+-    adwaita-highcontrast = [
+-      adwaita-qt
+-      adwaita-qt6
+-    ];
+-    adwaita-highcontrastinverse = [
+-      adwaita-qt
+-      adwaita-qt6
+-    ];
++    adwaita = lib.optionals cfg.enableQt5 [ adwaita-qt ] ++ [ adwaita-qt6 ];
++    adwaita-dark = lib.optionals cfg.enableQt5 [ adwaita-qt ] ++ [ adwaita-qt6 ];
++    adwaita-highcontrast = lib.optionals cfg.enableQt5 [ adwaita-qt ] ++ [ adwaita-qt6 ];
++    adwaita-highcontrastinverse = lib.optionals cfg.enableQt5 [ adwaita-qt ] ++ [ adwaita-qt6 ];
+ 
+-    breeze = [
+-      kdePackages.breeze
+-      kdePackages.breeze.qt5
+-    ];
++    breeze = lib.optionals cfg.enableQt5 [ kdePackages.breeze.qt5 ] ++ [ kdePackages.breeze ];
+ 
+-    kvantum = [
+-      libsForQt5.qtstyleplugin-kvantum
++    kvantum = lib.optionals cfg.enableQt5 [ libsForQt5.qtstyleplugin-kvantum ] ++ [
+       qt6Packages.qtstyleplugin-kvantum
+     ];
+   };
+@@ -100,6 +71,19 @@
+     qt = {
+       enable = lib.mkEnableOption "Qt 5 and 6 configuration";
+ 
++      enableQt5 = lib.mkOption {
++        type = lib.types.bool;
++        default = true;
++        description = ''
++          Whether to install Qt5 packages auto-detected from
++          {option}`qt.platformTheme.name` and {option}`qt.style.name`.
++
++          Set this to `false` for a Qt6-only setup. Packages set explicitly
++          through {option}`qt.platformTheme.package` or
++          {option}`qt.style.package` are installed regardless.
++        '';
++      };
++
+       platformTheme = lib.mkOption {
+         type = lib.types.nullOr (
+           lib.types.submodule {
+@@ -132,10 +116,6 @@
+                     "plasma-integration"
+                   ]
+                   [
+-                    "kdePackages"
+-                    "systemsettings"
+-                  ]
+-                  [
+                     "lxqt"
+                     "lxqt-config"
+                   ]
+@@ -344,7 +324,11 @@
+ 
+       warnings =
+         lib.optional (platformTheme.name == "gtk")
+-          "The value `gtk` for option `qt.platformTheme.name` is deprecated. Use `gtk2` to keep the legacy qtstyleplugins or `gtk3` to use the modern native Qt GTK3 plugin.";
++          "The value `gtk` for option `qt.platformTheme.name` is deprecated. Use `gtk2` to keep the legacy qtstyleplugins or `gtk3` to use the modern native Qt GTK3 plugin."
++        ++
++          lib.optional
++            (cfg.style.name != null && (stylePackages.${lib.toLower cfg.style.name} or null) == [ ])
++            "The Qt style `${cfg.style.name}` is only available for Qt5, which is disabled by `qt.enableQt5`, so no style package is installed.";
+ 
+       qt.style.package = lib.mkIf (cfg.style.name != null) (
+         lib.mkDefault (stylePackages.${lib.toLower cfg.style.name} or null)
+diff --git a/modules/programs/raffi.nix b/modules/programs/raffi.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/programs/raffi.nix
+@@ -0,0 +1,82 @@
++{
++  config,
++  lib,
++  pkgs,
++  ...
++}:
++let
++  cfg = config.programs.raffi;
++
++  yamlFormat = pkgs.formats.yaml { };
++in
++{
++  meta.maintainers = with lib.maintainers; [ surfaceflinger ];
++
++  options.programs.raffi = {
++    enable = lib.mkEnableOption "raffi";
++
++    package = lib.mkPackageOption pkgs "raffi" { };
++
++    settings = lib.mkOption {
++      inherit (yamlFormat) type;
++      default = {
++        version = 1;
++      };
++      example = {
++        version = 1;
++        general = {
++          theme = "dark";
++          font_size = 18;
++        };
++        addons.currency = {
++          enabled = true;
++          trigger = "$";
++        };
++      };
++      description = ''
++        Configuration written to {file}`$XDG_CONFIG_HOME/raffi/raffi.yaml`.
++
++        See <https://chmouel.github.io/raffi/reference/yaml-schema/> for the
++        available options.
++      '';
++    };
++
++    systemd.enable = lib.mkEnableOption "the raffi background server as a systemd user service" // {
++      default = true;
++    };
++  };
++
++  config = lib.mkIf cfg.enable {
++    assertions = [
++      (lib.hm.assertions.assertPlatform "programs.raffi" pkgs lib.platforms.linux)
++      {
++        assertion = cfg.systemd.enable -> pkgs.stdenv.hostPlatform.isLinux;
++        message = "programs.raffi.systemd.enable cannot be enabled on non-Linux platforms";
++      }
++    ];
++
++    home.packages = [ cfg.package ];
++
++    xdg.configFile."raffi/raffi.yaml" = lib.mkIf (cfg.settings != { }) {
++      source = yamlFormat.generate "raffi.yaml" cfg.settings;
++    };
++
++    systemd.user.services.raffi = lib.mkIf cfg.systemd.enable {
++      Unit = {
++        Description = "Raffi background server";
++        Documentation = [ "https://github.com/chmouel/raffi" ];
++        PartOf = [ "graphical-session.target" ];
++        After = [ "graphical-session.target" ];
++      };
++      Service = {
++        ExecStart = "${lib.getExe cfg.package} --server";
++        Restart = "on-failure";
++        RestartSec = 5;
++        # Programs launched from the window outlive a server restart.
++        KillMode = "process";
++        WorkingDirectory = "%h";
++      };
++      Install.WantedBy = [ "graphical-session.target" ];
++    };
++  };
++}
+diff --git a/modules/services/sunsetr.nix b/modules/services/sunsetr.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/services/sunsetr.nix
+@@ -0,0 +1,101 @@
++{
++  config,
++  lib,
++  pkgs,
++  ...
++}:
++
++let
++  cfg = config.services.sunsetr;
++  tomlFormat = pkgs.formats.toml { };
++in
++{
++  meta.maintainers = with lib.maintainers; [ surfaceflinger ];
++
++  options.services.sunsetr = {
++    enable = lib.mkEnableOption "sunsetr, a blue light filter for Wayland with smooth transitions";
++
++    package = lib.mkPackageOption pkgs "sunsetr" { };
++
++    settings = lib.mkOption {
++      inherit (tomlFormat) type;
++      default = { };
++      example = {
++        transition_mode = "static";
++        static_temp = 5500;
++        smoothing = true;
++      };
++      description = ''
++        Configuration written to
++        {file}`$XDG_CONFIG_HOME/sunsetr/sunsetr.toml`.
++        See <https://psi4j.github.io/sunsetr/configuration/> for the full
++        list of options.
++      '';
++    };
++
++    presets = lib.mkOption {
++      type = lib.types.attrsOf tomlFormat.type;
++      default = { };
++      example = {
++        day = {
++          transition_mode = "static";
++          static_temp = 6500;
++        };
++      };
++      description = ''
++        Presets written to
++        {file}`$XDG_CONFIG_HOME/sunsetr/presets/<name>/sunsetr.toml`.
++        See <https://psi4j.github.io/sunsetr/presets/> for details.
++      '';
++    };
++
++    systemdTarget = lib.mkOption {
++      type = lib.types.str;
++      default = config.wayland.systemd.target;
++      defaultText = lib.literalExpression "config.wayland.systemd.target";
++      description = ''
++        Systemd target to bind to.
++      '';
++    };
++  };
++
++  config = lib.mkIf cfg.enable {
++    assertions = [
++      (lib.hm.assertions.assertPlatform "services.sunsetr" pkgs lib.platforms.linux)
++    ];
++
++    home.packages = [ cfg.package ];
++
++    xdg.configFile = {
++      "sunsetr/sunsetr.toml" = lib.mkIf (cfg.settings != { }) {
++        source = tomlFormat.generate "sunsetr.toml" cfg.settings;
++      };
++    }
++    // lib.mapAttrs' (
++      name: preset:
++      lib.nameValuePair "sunsetr/presets/${name}/sunsetr.toml" {
++        source = tomlFormat.generate "sunsetr-preset-${name}.toml" preset;
++      }
++    ) cfg.presets;
++
++    systemd.user.services.sunsetr = {
++      Unit = {
++        Description = "Blue light filter for Wayland with smooth transitions";
++        After = [ cfg.systemdTarget ];
++        PartOf = [ cfg.systemdTarget ];
++        ConditionEnvironment = "WAYLAND_DISPLAY";
++      };
++
++      Service = {
++        ExecStart = lib.getExe cfg.package;
++        Restart = "on-failure";
++        RestartSec = 30;
++        Slice = "background.slice";
++      };
++
++      Install = {
++        WantedBy = [ cfg.systemdTarget ];
++      };
++    };
++  };
++}
+diff --git a/tests/modules/misc/qt/default.nix b/tests/modules/misc/qt/default.nix
+--- a/tests/modules/misc/qt/default.nix
++++ b/tests/modules/misc/qt/default.nix
+@@ -9,4 +9,5 @@
+   qt-qt5ct-settings = ./qt-qt5ct-settings.nix;
+   qt-qt6ct-settings = ./qt-qt6ct-settings.nix;
+   qt-qtct-settings = ./qt-qtct-settings.nix;
++  qt-style-breeze-no-qt5 = ./qt-style-breeze-no-qt5.nix;
+ }
+diff --git a/tests/modules/misc/qt/qt-style-breeze-no-qt5.nix b/tests/modules/misc/qt/qt-style-breeze-no-qt5.nix
+new file mode 100644
+--- /dev/null
++++ b/tests/modules/misc/qt/qt-style-breeze-no-qt5.nix
+@@ -0,0 +1,37 @@
++{ config, ... }:
++
++let
++  mkStub =
++    name:
++    config.lib.test.mkStubPackage {
++      inherit name;
++      buildScript = ''
++        mkdir -p $out/share
++        touch $out/share/${name}
++      '';
++    };
++in
++{
++  qt = {
++    enable = true;
++    enableQt5 = false;
++    style.name = "breeze";
++  };
++
++  nixpkgs.overlays = [
++    (_final: prev: {
++      kdePackages = prev.kdePackages.overrideScope (
++        _: _: {
++          breeze = (mkStub "breeze") // {
++            qt5 = mkStub "breeze-qt5";
++          };
++        }
++      );
++    })
++  ];
++
++  nmt.script = ''
++    assertFileExists home-path/share/breeze
++    assertPathNotExists home-path/share/breeze-qt5
++  '';
++}

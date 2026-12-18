@@ -1,0 +1,321 @@
+diff --git a/nixos/doc/manual/release-notes/rl-2705.section.md b/nixos/doc/manual/release-notes/rl-2705.section.md
+index 7e9db9d9c7fd39..6b2089c9dbb322 100644
+--- a/nixos/doc/manual/release-notes/rl-2705.section.md
++++ b/nixos/doc/manual/release-notes/rl-2705.section.md
+@@ -10,6 +10,8 @@
+ 
+ <!-- To avoid merge conflicts, consider adding your item at an arbitrary place in the list instead. -->
+ 
++- [zcfan](https://github.com/cdown/zcfan), a zero-configuration fan daemon for ThinkPads. Available as [services.zcfan](#opt-services.zcfan.enable).
++
+ - [playit.gg](https://playit.gg), a tunnel service that exposes local game servers on the internet without port forwarding. Available as [services.playit](#opt-services.playit.enable).
+ 
+ - [Cloud Foundry CLI](https://github.com/cloudfoundry/cli), the command line client for Cloud Foundry, with declarative plugin management. Available as [programs.cloudfoundry-cli](#opt-programs.cloudfoundry-cli.enable).
+diff --git a/nixos/modules/module-list.nix b/nixos/modules/module-list.nix
+index 149e80a60f7a5b..67c3af20ec190b 100644
+--- a/nixos/modules/module-list.nix
++++ b/nixos/modules/module-list.nix
+@@ -775,6 +775,7 @@
+   ./services/hardware/usbrelayd.nix
+   ./services/hardware/vdr.nix
+   ./services/hardware/watt.nix
++  ./services/hardware/zcfan.nix
+   ./services/home-automation/deye-dummycloud.nix
+   ./services/home-automation/ebusd.nix
+   ./services/home-automation/esphome.nix
+diff --git a/nixos/modules/services/hardware/zcfan.nix b/nixos/modules/services/hardware/zcfan.nix
+new file mode 100644
+index 00000000000000..7a8f6f0b6a6817
+--- /dev/null
++++ b/nixos/modules/services/hardware/zcfan.nix
+@@ -0,0 +1,149 @@
++{
++  config,
++  lib,
++  pkgs,
++  ...
++}:
++let
++  cfg = config.services.zcfan;
++
++  configText = lib.concatStrings (
++    lib.mapAttrsToList (
++      name: value: lib.concatMapStrings (item: "${name} ${toString item}\n") (lib.toList value)
++    ) cfg.settings
++  );
++in
++{
++  options = {
++    services.zcfan = {
++      enable = lib.mkEnableOption "zero-configuration fan daemon for ThinkPads (zcfan)";
++
++      settings = lib.mkOption {
++        type = lib.types.attrsOf (
++          lib.types.oneOf [
++            lib.types.int
++            lib.types.str
++            (lib.types.listOf (
++              lib.types.oneOf [
++                lib.types.int
++                lib.types.str
++              ]
++            ))
++          ]
++        );
++        default = { };
++        example = lib.literalExpression ''
++          {
++            max_temp = 85;
++            med_temp = 70;
++            low_temp = 55;
++            temp_hysteresis = 20;
++            ignore_sensor = [ "nvme" "BAT0" ];
++          }
++        '';
++        description = ''
++          Options written to {file}`/etc/zcfan.conf`. See
++          {manpage}`zcfan(1)` and the
++          [project readme](https://github.com/cdown/zcfan/tree/master?tab=readme-ov-file#usage)
++          for the supported options.
++
++          List values are written as repeated lines, which is needed for
++          `ignore_sensor`.
++        '';
++      };
++    };
++  };
++
++  config = lib.mkIf cfg.enable {
++    assertions = [
++      {
++        assertion = !config.services.thinkfan.enable;
++        message = ''
++          You have set services.zcfan.enable = true;
++          which conflicts with services.thinkfan.enable = true;
++        '';
++      }
++    ];
++
++    environment.systemPackages = [ pkgs.zcfan ];
++    environment.etc."zcfan.conf".text = configText;
++
++    systemd.services = {
++      zcfan = {
++        description = "Zero-configuration fan control for ThinkPad";
++        wantedBy = [ "multi-user.target" ];
++        conflicts = [ "thinkfan.service" ];
++        restartTriggers = [ config.environment.etc."zcfan.conf".source ];
++        serviceConfig = {
++          ExecStart = lib.getExe pkgs.zcfan;
++          Restart = "on-failure";
++          RestartSec = "30s";
++          TimeoutStopSec = 2;
++
++          # Hardening
++          CapabilityBoundingSet = [ "" ];
++          LockPersonality = true;
++          MemoryDenyWriteExecute = true;
++          NoNewPrivileges = true;
++          PrivateDevices = true;
++          PrivateNetwork = true;
++          ProtectClock = true;
++          ProtectControlGroups = true;
++          ProtectHome = true;
++          ProtectHostname = true;
++          ProtectKernelLogs = true;
++          ProtectKernelModules = true;
++          ProtectKernelTunables = true;
++          ProtectSystem = "strict";
++          RestrictAddressFamilies = [ "none" ];
++          RestrictNamespaces = true;
++          RestrictRealtime = true;
++          RestrictSUIDSGID = true;
++          SystemCallArchitectures = [ "native" ];
++          SystemCallFilter = [
++            "@system-service"
++            "~@privileged"
++            "~@resources"
++          ];
++          ReadWritePaths = [
++            "-/proc/acpi/ibm/fan"
++          ];
++        };
++      };
++
++      zcfan-sleep = {
++        description = "Notify zcfan of imminent sleep";
++        before = [ "sleep.target" ];
++        wantedBy = [ "sleep.target" ];
++        serviceConfig = {
++          Type = "oneshot";
++          ExecStart = [
++            "-${lib.getExe' pkgs.procps "pkill"} -x -PWR zcfan"
++            # The signal handler races with sleep, so delay a bit.
++            "${lib.getExe' pkgs.coreutils "sleep"} 1"
++          ];
++        };
++      };
++
++      zcfan-resume = {
++        description = "Reload zcfan after waking up from suspend";
++        after = [
++          "sysinit.target"
++          "suspend.target"
++          "suspend-then-hibernate.target"
++          "hybrid-sleep.target"
++          "hibernate.target"
++        ];
++        wantedBy = [ "sleep.target" ];
++        serviceConfig = {
++          Type = "oneshot";
++          ExecStart = "-${lib.getExe' pkgs.procps "pkill"} -x -USR2 zcfan";
++        };
++      };
++    };
++
++    boot.extraModprobeConfig = "options thinkpad_acpi fan_control=1";
++  };
++
++  meta.maintainers = with lib.maintainers; [ surfaceflinger ];
++}
+diff --git a/nixos/tests/all-tests.nix b/nixos/tests/all-tests.nix
+index 20e00e396f2c77..26c4a0acb5ad89 100644
+--- a/nixos/tests/all-tests.nix
++++ b/nixos/tests/all-tests.nix
+@@ -2101,6 +2101,7 @@ in
+   your_spotify = runTest ./your_spotify.nix;
+   zammad = runTest ./zammad.nix;
+   zapret2 = runTest ./zapret2.nix;
++  zcfan = runTest ./zcfan.nix;
+   zenohd = runTest ./zenohd.nix;
+   zerobyte = runTest ./zerobyte.nix;
+   zeronet-conservancy = runTest ./zeronet-conservancy.nix;
+diff --git a/nixos/tests/zcfan.nix b/nixos/tests/zcfan.nix
+new file mode 100644
+index 00000000000000..5ded9549fa6212
+--- /dev/null
++++ b/nixos/tests/zcfan.nix
+@@ -0,0 +1,83 @@
++{ lib, ... }:
++{
++  name = "zcfan";
++  meta.maintainers = with lib.maintainers; [ surfaceflinger ];
++
++  nodes.machine =
++    { pkgs, ... }:
++    {
++      imports = [ ../modules/profiles/minimal.nix ];
++
++      services.zcfan = {
++        enable = true;
++        settings = {
++          max_temp = 85;
++          med_temp = 70;
++          low_temp = 55;
++          temp_hysteresis = 20;
++          # Max allowed, so the watchdog never fires during the short test
++          # and overwrites the fan level file.
++          watchdog_secs = 120;
++          max_level = "full-speed";
++          med_level = "4";
++          low_level = "3";
++          ignore_sensor = [
++            "nvme"
++            "BAT0"
++          ];
++        };
++      };
++
++      # zcfan uses fixed thinkpad_acpi paths, so fake them in the test VM.
++      systemd.services.fake-fan = {
++        wantedBy = [ "multi-user.target" ];
++        before = [ "zcfan.service" ];
++        serviceConfig.Type = "oneshot";
++        path = [ pkgs.util-linux ];
++        script = ''
++          mount -t tmpfs tmpfs /proc/acpi
++          mkdir -p /proc/acpi/ibm
++          printf '%s\n' \
++            'status: enabled' \
++            'level: auto' \
++            'commands: level <level> (0-7, auto, disengaged, full-speed)' \
++            'commands: watchdog <timeout> (0-120)' \
++            'fan: 0' \
++            'speed: 0' > /proc/acpi/ibm/fan
++
++          mount -t tmpfs tmpfs /sys/class/hwmon
++          for sensor in hwmon0 hwmon1 hwmon2; do
++            mkdir -p "/sys/class/hwmon/$sensor"
++          done
++          echo nvme > /sys/class/hwmon/hwmon0/name
++          echo 95000 > /sys/class/hwmon/hwmon0/temp1_input
++          echo BAT0 > /sys/class/hwmon/hwmon1/name
++          echo 96000 > /sys/class/hwmon/hwmon1/temp1_input
++          echo fake > /sys/class/hwmon/hwmon2/name
++          echo 60000 > /sys/class/hwmon/hwmon2/temp1_input
++        '';
++      };
++    };
++
++  testScript = ''
++    from datetime import timedelta
++
++    start_all()
++    machine.wait_for_unit("multi-user.target")
++    machine.wait_for_unit("zcfan.service")
++
++    # The nvme and BAT0 sensors are ignored, so the remaining 60C sensor
++    # selects the configured low level.
++    machine.wait_until_succeeds("grep -qx 'level 3' /proc/acpi/ibm/fan", timeout=timedelta(seconds=60))
++    machine.wait_until_succeeds(
++        "journalctl -u zcfan | grep -q 'Temperature now 60C, fan set to low'", timeout=timedelta(seconds=60)
++    )
++    machine.wait_until_succeeds(
++        "journalctl -u zcfan | grep -q 'Ignored 2 present sensors'", timeout=timedelta(seconds=60)
++    )
++    machine.succeed("journalctl -u zcfan | grep -q 'At 85C fan is set to maximum'")
++    machine.succeed("journalctl -u zcfan | grep -q 'At 70C fan is set to medium'")
++    machine.succeed("journalctl -u zcfan | grep -q 'At 55C fan is set to low'")
++    machine.succeed("systemctl is-active --quiet zcfan.service")
++  '';
++}
+diff --git a/pkgs/by-name/zc/zcfan/package.nix b/pkgs/by-name/zc/zcfan/package.nix
+index 84e80355a9e6e2..ff62ddbb9c8868 100644
+--- a/pkgs/by-name/zc/zcfan/package.nix
++++ b/pkgs/by-name/zc/zcfan/package.nix
+@@ -5,15 +5,17 @@
+ }:
+ 
+ # Testing this requires a Thinkpad or the presence of /proc/acpi/ibm/fan
+-stdenv.mkDerivation (finalAttrs: {
++stdenv.mkDerivation {
+   pname = "zcfan";
+-  version = "1.4.0";
++  version = "1.4.0-unstable-2025-12-19";
++
++  __structuredAttrs = true;
+ 
+   src = fetchFromGitHub {
+     owner = "cdown";
+     repo = "zcfan";
+-    rev = finalAttrs.version;
+-    hash = "sha256-/q9jDqjG4g211CTb4ahagpxux2BsZWTEyoAY8kRRTB8=";
++    rev = "b4c49eb16d34123d3259fed35f62b48d1afbd1a3";
++    hash = "sha256-odO2blW3QeImHB8WShIQ3pLELkGhrhkOTVEQXcJbH/s=";
+   };
+ 
+   postPatch = ''
+@@ -35,7 +37,6 @@ stdenv.mkDerivation (finalAttrs: {
+     description = "Zero-configuration fan daemon for ThinkPads";
+     mainProgram = "zcfan";
+     homepage = "https://github.com/cdown/zcfan";
+-    changelog = "https://github.com/cdown/zcfan/releases/tag/${finalAttrs.version}";
+     license = lib.licenses.mit;
+     maintainers = with lib.maintainers; [
+       luftmensch-luftmensch
+@@ -43,4 +44,4 @@ stdenv.mkDerivation (finalAttrs: {
+     ];
+     platforms = lib.platforms.linux;
+   };
+-})
++}

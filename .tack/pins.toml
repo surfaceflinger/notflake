@@ -18,14 +18,16 @@ systems = "default"
 # graphical session and desktop packages
 [groups.services]
 # server-only services and data
+[groups.packages]
+# sources for local packages/
 
 [inputs.nixpkgs]
-url = "github:surfaceflinger/nixpkgs?ref=natpkgs"
+url = "github:NixOS/nixpkgs?ref=master"
 group = "core"
+patches = ["https://github.com/NixOS/nixpkgs/pull/433230", "https://github.com/NixOS/nixpkgs/pull/595822"]
 
 [inputs.den]
-url = "github:denful/den"
-tag = "v{version}"
+url = "github:denful/den?ref=main"
 group = "core"
 
 [inputs.import-tree]
@@ -37,8 +39,9 @@ url = "github:numtide/treefmt-nix?ref=main"
 group = "core"
 
 [inputs.home-manager]
-url = "github:surfaceflinger/home-manager?ref=naster"
+url = "github:nix-community/home-manager?ref=master"
 group = "core"
+patches = ["https://github.com/nix-community/home-manager/pull/10253", "https://github.com/nix-community/home-manager/pull/10252", "https://github.com/nix-community/home-manager/pull/10251"]
 
 [inputs.agenix]
 url = "github:ryantm/agenix?ref=main"
@@ -137,3 +140,57 @@ group = "services"
 url = "github:rblaine95/monero-banlist?ref=master"
 type = "fetch"
 group = "services"
+
+[inputs.cunny]
+url = "github:funnyplanter/CuNNy?ref=master"
+type = "fetch"
+fetch_mode = "build"
+group = "packages"
+
+[inputs.ponytail]
+url = "github:DietrichGebert/ponytail?ref=main"
+type = "fetch"
+fetch_mode = "build"
+group = "packages"
+
+[inputs.qt-agent-skills]
+url = "github:TheQtCompanyRnD/agent-skills?ref=main"
+type = "fetch"
+fetch_mode = "build"
+group = "packages"
+
+[inputs.xcursor2svg]
+url = "github:daiyosei/xcursor2svg?ref=master"
+type = "fetch"
+fetch_mode = "build"
+group = "packages"
+
+[inputs.catppuccin-telegram]
+url = "github:catppuccin/telegram?ref=main"
+type = "fetch"
+fetch_mode = "build"
+group = "packages"
+
+[inputs.cpp-mcp-src]
+url = "https://registry.npmjs.org/cpp-mcp/-/cpp-mcp-1.9.1.tgz"
+type = "fixed"
+unpack = "tarball"
+group = "packages"
+
+[inputs.grafana-node-exporter-full]
+url = "https://grafana.com/api/dashboards/1860/revisions/46/download"
+type = "fixed"
+unpack = "file"
+group = "packages"
+
+[inputs.grafana-asus-openwrt-router]
+url = "https://grafana.com/api/dashboards/18153/revisions/4/download"
+type = "fixed"
+unpack = "file"
+group = "packages"
+
+[inputs.grafana-caddy]
+url = "https://grafana.com/api/dashboards/22870/revisions/3/download"
+type = "fixed"
+unpack = "file"
+group = "packages"
