@@ -9,6 +9,7 @@
     "cunny": "github:funnyplanter/CuNNy?ref=master",
     "den": "github:denful/den?ref=main",
     "dont-track-me": "github:dtomvan/dont-track-me.nix?ref=main",
+    "ethereum-nix": "github:nix-community/ethereum.nix?ref=main",
     "grafana-asus-openwrt-router": "https://grafana.com/api/dashboards/18153/revisions/4/download",
     "grafana-caddy": "https://grafana.com/api/dashboards/22870/revisions/3/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
@@ -137,6 +138,15 @@
     "rev": "149b01529e57106e4b1fa094e9542d05deec3ffb",
     "narHash": "sha256-sM0nQpFMSEgnPfqtMVz/k0WR3wp3GMKpq2gxCEDuyJI=",
     "lastModified": 1779835023,
+    "public": true
+  },
+  "ethereum-nix": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "ethereum.nix",
+    "rev": "f4f954e3b7985b7de608ab1d2c94f75f5aef73a0",
+    "narHash": "sha256-fcULJtPDcW0+sMKScqxbkXajg3Znia/0jdYg8Mm6wYM=",
+    "lastModified": 1796917855,
     "public": true
   },
   "flake-parts": {

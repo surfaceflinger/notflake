@@ -20,6 +20,7 @@
         experimental-features = lib.mkForce [
           "auto-allocate-uids"
           "cgroups"
+          "flakes"
           "nix-command"
           "pipe-operators"
         ];

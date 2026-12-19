@@ -1,0 +1,521 @@
+--- a/cl/p2p/config.go
++++ b/cl/p2p/config.go
+@@ -69,18 +69,57 @@
+ 	return host.Encapsulate(transportAddr), nil
+ }
+ 
+-func appendAdvertisedAddresses(addrs []multiaddr.Multiaddr, host multiaddr.Multiaddr) []multiaddr.Multiaddr {
++func appendAdvertisedAddresses(addrs []multiaddr.Multiaddr, hosts ...multiaddr.Multiaddr) []multiaddr.Multiaddr {
+ 	advertised := slices.Clone(addrs)
++	seen := make(map[string]bool)
++	var transports []multiaddr.Multiaddr
+ 	for _, addr := range addrs {
+ 		_, transport := multiaddr.SplitFirst(addr)
+ 		if transport == nil {
+ 			continue
+ 		}
+-		advertised = append(advertised, host.Encapsulate(transport))
++		key := transport.String()
++		if seen[key] {
++			continue
++		}
++		seen[key] = true
++		transports = append(transports, transport)
++	}
++	for _, host := range hosts {
++		for _, transport := range transports {
++			advertised = append(advertised, host.Encapsulate(transport))
++		}
+ 	}
+ 	return advertised
+ }
+ 
++func buildListenAddrs(listenIP string, tcpPort, quicPort uint, disableQUIC bool) ([]multiaddr.Multiaddr, error) {
++	ip := net.ParseIP(listenIP)
++	if ip == nil {
++		return nil, fmt.Errorf("invalid ip address provided: %s", listenIP)
++	}
++	ips := []string{listenIP}
++	if ip.IsUnspecified() {
++		ips = []string{"0.0.0.0", "::"}
++	}
++	var addrs []multiaddr.Multiaddr
++	for _, addr := range ips {
++		if !disableQUIC {
++			quicListen, err := quicAddressBuilder(addr, quicPort)
++			if err != nil {
++				return nil, err
++			}
++			addrs = append(addrs, quicListen)
++		}
++		tcpListen, err := multiAddressBuilder(addr, tcpPort)
++		if err != nil {
++			return nil, err
++		}
++		addrs = append(addrs, tcpListen)
++	}
++	return addrs, nil
++}
++
+ func buildOptions(cfg *P2PConfig, privateKey *ecdsa.PrivateKey) ([]libp2p.Option, error) {
+ 	listenIP := cfg.IpAddr
+ 	if cfg.LocalIP != "" {
+@@ -89,19 +128,13 @@
+ 		}
+ 		listenIP = cfg.LocalIP
+ 	}
+-	tcpListen, err := multiAddressBuilder(listenIP, cfg.TCPPort)
++	listenAddrs, err := buildListenAddrs(listenIP, cfg.TCPPort, cfg.QUICPort, cfg.DisableQUIC)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 
+-	listenAddrs := []multiaddr.Multiaddr{tcpListen}
+ 	transports := []libp2p.Option{libp2p.Transport(tcp.NewTCPTransport)}
+ 	if !cfg.DisableQUIC {
+-		quicListen, err := quicAddressBuilder(listenIP, cfg.QUICPort)
+-		if err != nil {
+-			return nil, err
+-		}
+-		listenAddrs = append([]multiaddr.Multiaddr{quicListen}, listenAddrs...)
+ 		transports = append([]libp2p.Option{libp2p.Transport(libp2pquic.NewTransport)}, transports...)
+ 	}
+ 
+@@ -121,27 +154,37 @@
+ 
+ 	options = append(options, libp2p.Security(noise.ID, noise.New), libp2p.DisableRelay())
+ 
+-	// Prefer an explicit HostAddress; fall back to NAT-resolved ExternalIP.
+-	externalAddr := cfg.HostAddress
+-	if externalAddr == "" && cfg.ExternalIP != nil {
+-		externalAddr = cfg.ExternalIP.String()
+-	}
+-	if externalAddr != "" {
+-		host, err := manet.FromIP(net.ParseIP(externalAddr))
+-		if err == nil {
+-			options = append(options, libp2p.AddrsFactory(func(addrs []multiaddr.Multiaddr) []multiaddr.Multiaddr {
+-				return appendAdvertisedAddresses(addrs, host)
+-			}))
++	// Prefer an explicit HostAddress; otherwise advertise the NAT-resolved IPv4
++	// and the auto-detected IPv6 address.
++	var externalIPs []net.IP
++	if cfg.HostAddress != "" {
++		if ip := net.ParseIP(cfg.HostAddress); ip != nil {
++			externalIPs = append(externalIPs, ip)
++		}
++	} else {
++		if cfg.ExternalIP != nil {
++			externalIPs = append(externalIPs, cfg.ExternalIP)
++		}
++		if cfg.ExternalIP6 != nil && !cfg.ExternalIP6.Equal(cfg.ExternalIP) {
++			externalIPs = append(externalIPs, cfg.ExternalIP6)
++		}
++	}
++	var externalHosts []multiaddr.Multiaddr
++	for _, ip := range externalIPs {
++		if host, err := manet.FromIP(ip); err == nil {
++			externalHosts = append(externalHosts, host)
+ 		}
+ 	}
+ 	if cfg.HostDNS != "" {
+-		host, err := multiaddr.NewMultiaddr("/dns4/" + cfg.HostDNS)
+-		if err == nil {
+-			options = append(options, libp2p.AddrsFactory(func(addrs []multiaddr.Multiaddr) []multiaddr.Multiaddr {
+-				return appendAdvertisedAddresses(addrs, host)
+-			}))
++		if dnsHost, err := multiaddr.NewMultiaddr("/dns4/" + cfg.HostDNS); err == nil {
++			externalHosts = append(externalHosts, dnsHost)
+ 		}
+ 	}
++	if len(externalHosts) > 0 {
++		options = append(options, libp2p.AddrsFactory(func(addrs []multiaddr.Multiaddr) []multiaddr.Multiaddr {
++			return appendAdvertisedAddresses(addrs, externalHosts...)
++		}))
++	}
+ 	// Disable Ping Service.
+ 	options = append(options, libp2p.Ping(false))
+ 
+--- a/cl/p2p/p2p.go
++++ b/cl/p2p/p2p.go
+@@ -52,8 +52,9 @@
+ 	// NAT is the NAT interface used to resolve the external IP for discv5 ENR and
+ 	// libp2p multiaddrs. When set, ExternalIP is populated at startup via ExternalIP().
+ 	// Supports extip:<IP>, stun, upnp, pmp modes (same as devp2p --nat flag).
+-	NAT        p2pnat.Interface
+-	ExternalIP net.IP // resolved from NAT at startup; set by NewP2Pmanager
++	NAT         p2pnat.Interface
++	ExternalIP  net.IP // IPv4 resolved from NAT at startup; set by NewP2Pmanager
++	ExternalIP6 net.IP // IPv6 resolved from NAT or auto-detected; set by NewP2Pmanager
+ 
+ 	MaxPeerCount uint64
+ 	// TrustedCIDRs are exempt from every per-address and per-block cap; each shares one limit, except
+@@ -93,12 +94,24 @@
+ 	// the same public address. ExtIP resolves immediately; STUN/UPnP make network calls.
+ 	if cfg.NAT != nil {
+ 		if extIP, err := cfg.NAT.ExternalIP(); err == nil {
+-			cfg.ExternalIP = extIP
++			if extIP.To4() != nil {
++				cfg.ExternalIP = extIP
++			} else {
++				cfg.ExternalIP6 = extIP
++			}
+ 			logger.Info("[Caplin] NAT external IP resolved", "ip", extIP, "nat", cfg.NAT)
+ 		} else {
+ 			logger.Warn("[Caplin] NAT external IP resolution failed — incoming peers may not reach this node", "nat", cfg.NAT, "err", err)
+ 		}
+ 	}
++	if cfg.ExternalIP6 == nil {
++		if bindIP := net.ParseIP(cfg.IpAddr); bindIP != nil && bindIP.IsUnspecified() {
++			cfg.ExternalIP6 = p2pnat.LocalIPv6()
++			if cfg.ExternalIP6 != nil {
++				logger.Info("[Caplin] Local IPv6 address detected", "ip", cfg.ExternalIP6)
++			}
++		}
++	}
+ 
+ 	// Setup discovery
+ 	enodes := make([]*enode.Node, len(cfg.NetworkConfig.BootNodes))
+@@ -287,15 +300,8 @@
+ 		panic("local node is nil")
+ 	}
+ 	if p.cfg.QUICPort != 0 {
+-		ip := node.Node().IP()
+-		if ip == nil {
+-			ip = net.ParseIP(p.cfg.IpAddr)
+-		}
+-		if ip.To4() != nil {
+-			node.Set(enr.QUIC(p.cfg.QUICPort))
+-		} else if ip.To16() != nil {
+-			node.Set(enr.QUIC6(p.cfg.QUICPort))
+-		}
++		node.Set(enr.QUIC(p.cfg.QUICPort))
++		node.Set(enr.QUIC6(p.cfg.QUICPort))
+ 	}
+ 	forkId, err := p.ethClock.ForkId()
+ 	if err != nil {
+--- a/cl/p2p/p2p_localnode.go
++++ b/cl/p2p/p2p_localnode.go
+@@ -44,7 +44,8 @@
+ 	ctx context.Context,
+ 	privKey *ecdsa.PrivateKey,
+ 	ipAddr net.IP,
+-	externalIP net.IP, // from NAT resolution; overrides ipAddr in the ENR when set
++	externalIP net.IP, // IPv4 from NAT resolution; overrides ipAddr in the ENR when set
++	externalIP6 net.IP, // IPv6 from NAT resolution or local detection; overrides ipAddr when set
+ 	udpPort, tcpPort int,
+ 	tmpDir string,
+ 	logger log.Logger,
+@@ -58,31 +59,64 @@
+ 	localNode.Set(enr.UDP(udpPort))
+ 	if tcpPort != 0 {
+ 		localNode.Set(enr.TCP(tcpPort))
++		localNode.Set(enr.TCP6(tcpPort))
+ 	}
+ 	localNode.SetFallbackUDP(udpPort)
+ 
+-	// Determine the IP to advertise in the ENR:
+-	//   1. NAT-resolved external IP takes priority (e.g. --caplin.nat=extip:<ip> or stun).
+-	//   2. If bind addr is 0.0.0.0, fall back to OS outbound IP detection.
++	// Determine the addresses to advertise in the ENR:
++	//   1. NAT-resolved external IPs take priority (e.g. --caplin.nat=extip:<ip> or stun).
++	//   2. If bind addr is unspecified (0.0.0.0 or ::), detect outbound addresses for both families.
+ 	//   3. Otherwise use the bind IP as-is.
+-	advertiseIP := ipAddr
+-	if externalIP != nil {
+-		advertiseIP = externalIP
+-	} else if ipAddr.IsUnspecified() {
+-		if detected := detectOutboundIP(ipAddr); detected != nil {
+-			logger.Info("[Caplin] Discovery address is unspecified, using detected outbound IP for ENR. Set --caplin.discovery.addr explicitly to override", "detected", detected)
+-			advertiseIP = detected
+-		} else {
+-			logger.Warn("[Caplin] Discovery address is unspecified and outbound IP detection failed, ENR will have no IP. Set --caplin.discovery.addr to your public IP")
+-			advertiseIP = nil
++	var advertiseIPs []net.IP
++	if ipAddr.IsUnspecified() {
++		advertise4 := externalIP
++		if advertise4 != nil && advertise4.To4() == nil {
++			advertise4 = nil
+ 		}
++		if advertise4 == nil {
++			advertise4 = detectOutboundIP(net.IPv4zero)
++		}
++		if advertise4 != nil {
++			logger.Info("[Caplin] Using IPv4 address for ENR", "ip", advertise4)
++			advertiseIPs = append(advertiseIPs, advertise4)
++		}
++		advertise6 := externalIP6
++		if advertise6 == nil && externalIP != nil && externalIP.To4() == nil {
++			advertise6 = externalIP
++		}
++		if advertise6 == nil {
++			advertise6 = detectOutboundIP(net.IPv6zero)
++		}
++		if advertise6 != nil {
++			logger.Info("[Caplin] Using IPv6 address for ENR", "ip", advertise6)
++			advertiseIPs = append(advertiseIPs, advertise6)
++		}
++	} else if ipAddr.To4() != nil {
++		advertiseIP := ipAddr
++		if externalIP != nil && externalIP.To4() != nil {
++			advertiseIP = externalIP
++		}
++		advertiseIPs = append(advertiseIPs, advertiseIP)
++	} else {
++		advertiseIP := ipAddr
++		if externalIP6 != nil && externalIP6.To4() == nil {
++			advertiseIP = externalIP6
++		} else if externalIP != nil && externalIP.To4() == nil {
++			advertiseIP = externalIP
++		}
++		advertiseIPs = append(advertiseIPs, advertiseIP)
+ 	}
+ 
+-	warnIfPrivateENRIP(advertiseIP, externalIP, logger)
+-
+-	if advertiseIP != nil && !advertiseIP.IsUnspecified() {
+-		localNode.Set(enr.IP(advertiseIP))
+-		localNode.SetFallbackIP(advertiseIP)
++	for _, advertiseIP := range advertiseIPs {
++		external := externalIP
++		if advertiseIP.To4() == nil {
++			external = externalIP6
++		}
++		warnIfPrivateENRIP(advertiseIP, external, logger)
++		if advertiseIP != nil && !advertiseIP.IsUnspecified() {
++			localNode.SetStaticIP(advertiseIP)
++			localNode.SetFallbackIP(advertiseIP)
++		}
+ 	}
+ 
+ 	return localNode, nil
+@@ -114,10 +148,14 @@
+ 		return nil, fmt.Errorf("bad ip address provided, %s was provided", ipAddr)
+ 	}
+ 
+-	var bindIP net.IP
+-	var networkVersion string
+-	// If the IP is an IPv4 address, bind to the correct zero address.
+-	if ip.To4() != nil {
++	var (
++		bindIP         net.IP
++		networkVersion string
++	)
++	if ip.IsUnspecified() {
++		// Bind a dual-stack wildcard so discv5 serves both IPv4 and IPv6.
++		bindIP, networkVersion = net.IPv6zero, "udp"
++	} else if ip.To4() != nil {
+ 		bindIP, networkVersion = ip.To4(), "udp4"
+ 	} else {
+ 		bindIP, networkVersion = ip.To16(), "udp6"
+@@ -128,12 +166,16 @@
+ 		Port: port,
+ 	}
+ 	conn, err := net.ListenUDP(networkVersion, udpAddr)
++	if err != nil && ip.IsUnspecified() {
++		// IPv6 is unavailable; fall back to IPv4-only.
++		conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: port})
++	}
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	boundUDPPort := conn.LocalAddr().(*net.UDPAddr).Port
+ 
+-	localNode, err := newLocalNode(ctx, discCfg.PrivateKey, ip, cfg.ExternalIP, boundUDPPort, int(cfg.TCPPort), cfg.TmpDir, logger)
++	localNode, err := newLocalNode(ctx, discCfg.PrivateKey, ip, cfg.ExternalIP, cfg.ExternalIP6, boundUDPPort, int(cfg.TCPPort), cfg.TmpDir, logger)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+--- a/cl/p2p/p2p_localnode_test.go
++++ b/cl/p2p/p2p_localnode_test.go
+@@ -53,7 +53,7 @@
+ 	privKey, err := crypto.GenerateKey()
+ 	require.NoError(t, err)
+ 
+-	localNode, err := newLocalNode(context.Background(), privKey, net.ParseIP("127.0.0.1"), nil, 9000, 0, t.TempDir(), log.Root())
++	localNode, err := newLocalNode(context.Background(), privKey, net.ParseIP("127.0.0.1"), nil, nil, 9000, 0, t.TempDir(), log.Root())
+ 	require.NoError(t, err)
+ 	defer localNode.Database().Close()
+ 
+--- a/cmd/utils/flags.go
++++ b/cmd/utils/flags.go
+@@ -1999,6 +1999,9 @@
+ 	cfg.CaplinConfig.EnableUPnP = ctx.Bool(CaplinEnableUPNPlag.Name)
+ 	cfg.CaplinConfig.LocalDiscovery = ctx.Bool(CaplinLocalDiscoveryFlag.Name)
+ 	cfg.CaplinConfig.CaplinNAT = ctx.String(CaplinNATFlag.Name)
++	if cfg.CaplinConfig.CaplinNAT == "" {
++		cfg.CaplinConfig.CaplinNAT = ctx.String(NATFlag.Name)
++	}
+ 	var err error
+ 	cfg.CaplinConfig.MaxInboundTrafficPerPeer, err = datasize.ParseString(ctx.String(CaplinMaxInboundTrafficPerPeerFlag.Name))
+ 	if err != nil {
+--- a/p2p/server.go
++++ b/p2p/server.go
+@@ -465,20 +465,18 @@
+ 
+ 	switch srv.NAT.(type) {
+ 	case nil:
+-		// No NAT interface, do nothing.
++		// No NAT interface, still advertise a local global IPv6 address if present.
++		srv.setAutoIPv6()
++		srv.updateLocalNodeStaticAddrCache()
+ 	case nat.ExtIP:
+ 		// ExtIP doesn't block, set the IP right away.
+ 		ip, _ := srv.NAT.ExternalIP()
+-		srv.localnode.SetStaticIP(ip)
+-		srv.updateLocalNodeStaticAddrCache()
++		srv.setStaticIP(ip)
+ 	case nat.STUN:
+ 		// STUN-discovered IPs can change while running, so keep re-resolving.
+ 		tracker := &externalIPTracker{
+ 			nat: srv.NAT,
+-			set: func(ip net.IP) {
+-				srv.localnode.SetStaticIP(ip)
+-				srv.updateLocalNodeStaticAddrCache()
+-			},
++			set: srv.setStaticIP,
+ 			logger: srv.logger,
+ 		}
+ 		srv.loopWG.Go(func() {
+@@ -492,8 +490,7 @@
+ 			defer dbg.LogPanic()
+ 			if ip, err := srv.NAT.ExternalIP(); err == nil {
+ 				srv.logger.Info("NAT ExternalIP resolved", "ip", ip)
+-				srv.localnode.SetStaticIP(ip)
+-				srv.updateLocalNodeStaticAddrCache()
++				srv.setStaticIP(ip)
+ 			} else {
+ 				srv.logger.Warn("NAT ExternalIP resolution has failed, try to pass a different --nat option", "err", err)
+ 			}
+@@ -502,6 +499,22 @@
+ 	return nil
+ }
+ 
++// setStaticIP advertises ip and, when it is IPv4, also advertises a local
++// global IPv6 address so the node remains reachable over both families.
++func (srv *Server) setStaticIP(ip net.IP) {
++	srv.localnode.SetStaticIP(ip)
++	if ip.To4() != nil {
++		srv.setAutoIPv6()
++	}
++	srv.updateLocalNodeStaticAddrCache()
++}
++
++func (srv *Server) setAutoIPv6() {
++	if ip6 := nat.LocalIPv6(); ip6 != nil {
++		srv.localnode.SetStaticIP(ip6)
++	}
++}
++
+ func (srv *Server) setupDiscovery(ctx context.Context) error {
+ 	srv.discmix = enode.NewFairMix(discmixTimeout)
+ 
+@@ -666,6 +679,9 @@
+ 	// Update the local node record and map the TCP listening port if NAT is configured.
+ 	if tcp, ok := listener.Addr().(*net.TCPAddr); ok {
+ 		srv.localnode.Set(enr.TCP(tcp.Port))
++		if tcp.IP.To4() == nil {
++			srv.localnode.Set(enr.TCP6(tcp.Port))
++		}
+ 		srv.updateLocalNodeStaticAddrCache()
+ 
+ 		if !tcp.IP.IsLoopback() && (srv.NAT != nil) && srv.NAT.SupportsMapping() {
+--- /dev/null
++++ b/p2p/nat/ipv6.go
+@@ -0,0 +1,97 @@
++// Copyright 2026 The Erigon Authors
++// This file is part of Erigon.
++//
++// Erigon is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Lesser General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Erigon is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++// GNU Lesser General Public License for more details.
++//
++// You should have received a copy of the GNU Lesser General Public License
++// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
++
++package nat
++
++import (
++	"bufio"
++	"encoding/hex"
++	"net"
++	"os"
++	"strconv"
++	"strings"
++)
++
++// LocalIPv6 returns a globally routable, non-temporary IPv6 address of the
++// local host. Temporary (privacy) addresses are only used as a last resort
++// because they rotate and would become unreachable after the advertised
++// address expires.
++func LocalIPv6() net.IP {
++	if ip := localIPv6FromProc(); ip != nil {
++		return ip
++	}
++	// Fallback for platforms without /proc/net/if_inet6.
++	addrs, err := net.InterfaceAddrs()
++	if err != nil {
++		return nil
++	}
++	for _, addr := range addrs {
++		ipNet, ok := addr.(*net.IPNet)
++		if !ok {
++			continue
++		}
++		ip := ipNet.IP
++		if ip.To4() == nil && ip.IsGlobalUnicast() && !ip.IsPrivate() {
++			return ip
++		}
++	}
++	return nil
++}
++
++func localIPv6FromProc() net.IP {
++	f, err := os.Open("/proc/net/if_inet6")
++	if err != nil {
++		return nil
++	}
++	defer f.Close()
++
++	var fallback net.IP
++	scanner := bufio.NewScanner(f)
++	for scanner.Scan() {
++		fields := strings.Fields(scanner.Text())
++		if len(fields) < 6 {
++			continue
++		}
++		raw, err := hex.DecodeString(fields[0])
++		if err != nil || len(raw) != net.IPv6len {
++			continue
++		}
++		scope, err := strconv.ParseUint(fields[3], 16, 8)
++		if err != nil || scope != 0 {
++			continue
++		}
++		flags, err := strconv.ParseUint(fields[4], 16, 32)
++		if err != nil {
++			continue
++		}
++		// Skip failed, tentative, optimistic or deprecated addresses.
++		if flags&(0x04|0x08|0x20|0x40) != 0 {
++			continue
++		}
++		ip := net.IP(raw)
++		if !ip.IsGlobalUnicast() || ip.IsPrivate() {
++			continue
++		}
++		// IFA_F_TEMPORARY (0x01) marks privacy addresses.
++		if flags&0x01 == 0 {
++			return ip
++		}
++		if fallback == nil {
++			fallback = ip
++		}
++	}
++	return fallback
++}

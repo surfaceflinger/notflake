@@ -194,3 +194,7 @@ url = "https://grafana.com/api/dashboards/22870/revisions/3/download"
 type = "fixed"
 unpack = "file"
 group = "packages"
+
+[inputs.ethereum-nix]
+url = "github:nix-community/ethereum.nix?ref=main"
+group = "services"

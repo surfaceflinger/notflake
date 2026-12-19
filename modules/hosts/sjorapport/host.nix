@@ -4,6 +4,8 @@
   den.aspects.sjorapport = {
     includes = [
       den.aspects.telemetry.node
+      den.aspects.ethereum.node
+      den.aspects.ethereum.development
       den.aspects.desktop
       den.aspects.laptop
       den.aspects.gaming
