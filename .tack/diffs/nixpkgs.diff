@@ -13,7 +13,7 @@ diff --git a/nixos/doc/manual/release-notes/rl-2705.section.md b/nixos/doc/manua
 diff --git a/nixos/modules/module-list.nix b/nixos/modules/module-list.nix
 --- a/nixos/modules/module-list.nix
 +++ b/nixos/modules/module-list.nix
-@@ -775,6 +775,7 @@
+@@ -774,6 +774,7 @@
    ./services/hardware/usbrelayd.nix
    ./services/hardware/vdr.nix
    ./services/hardware/watt.nix
