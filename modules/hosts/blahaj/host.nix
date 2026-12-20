@@ -1,4 +1,10 @@
-{ den, inputs, ... }: {
+{
+  den,
+  inputs,
+  self,
+  ...
+}:
+{
   den.hosts.x86_64-linux.blahaj.users.nat = { };
 
   den.aspects.blahaj = {
@@ -78,7 +84,10 @@
       '';
 
       programs.gpu-screen-recorder.enable = true;
-      environment.systemPackages = [ pkgs.gpu-screen-recorder-gtk ];
+      environment.systemPackages = [
+        pkgs.gpu-screen-recorder-gtk
+        self.packages.${pkgs.stdenv.hostPlatform.system}.bigmoeonedge
+      ];
     };
 
     homeManager = {
