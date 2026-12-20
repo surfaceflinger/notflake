@@ -2,6 +2,12 @@
   den.aspects.core.nixos = { lib, ... }: {
     imports = [ inputs.nix-mineral.nixosModules.nix-mineral ];
 
+    # nix-mineral owns kernel.core_pattern; systemd coredumpd has nothing to register.
+    # disabling coredump.enable adds a conflicting mkDefault core_pattern, so keep
+    # nix-mineral's no-dumps pattern explicit.
+    systemd.coredump.enable = false;
+    boot.kernel.sysctl."kernel.core_pattern" = lib.mkForce "|/bin/false";
+
     nix-mineral = {
       enable = true;
       preset = "maximum";
