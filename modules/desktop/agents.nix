@@ -14,7 +14,6 @@
         "opentofu"
         "chrome-devtools"
         "kagi"
-        "probook"
         "qt-docs"
       ];
       cppreferenceTools = [
@@ -83,7 +82,6 @@
             context7.url = "https://mcp.context7.com/mcp";
             github.command = lib.getExe' localPkgs.github-mcp-wrapper "github-mcp-wrapper";
             opentofu.url = "https://mcp.opentofu.org/mcp";
-            probook.url = "http://probook:45818/mcp";
             qt-docs = {
               url = "https://qt-docs-mcp.qt.io/mcp";
               headers."Content-Type" = "application/json";
