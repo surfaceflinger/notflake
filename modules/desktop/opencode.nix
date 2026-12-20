@@ -10,6 +10,8 @@
 
         package = pkgs.llm-agents.opencode2;
 
+        mutableSettings = true;
+
         cli = {
           theme = {
             name = "stylix";
