@@ -7,6 +7,7 @@
     {
       programs.vesktop = {
         enable = true;
+        mutableSettings = true;
 
         settings = {
           disableMinSize = true;
@@ -21,6 +22,8 @@
         };
 
         vencord = {
+          mutableSettings = true;
+
           settings = {
             autoUpdateNotification = false;
             themeLinks = [
