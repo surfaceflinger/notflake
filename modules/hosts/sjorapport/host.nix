@@ -3,20 +3,20 @@
 
   den.aspects.sjorapport = {
     includes = [
-      den.aspects.telemetry.node
-      den.aspects.ethereum.node
-      den.aspects.ethereum.development
       den.aspects.desktop
-      den.aspects.laptop
+      den.aspects.ethereum.development
+      den.aspects.ethereum.node
       den.aspects.gaming
       den.aspects.intel
-      den.aspects.secureboot
-      den.aspects.tpm20
-      den.aspects.virtualisation.desktop
+      den.aspects.laptop
       den.aspects.niri
+      den.aspects.secureboot
+      den.aspects.telemetry.node
+      den.aspects.tpm20
+      den.aspects.virtualisation
     ];
 
-    nixos = { pkgs, ... }: {
+    nixos = {
       imports = [ "${inputs.nixos-hardware}/framework/12-inch/13th-gen-intel" ];
 
       boot.initrd = {
@@ -29,7 +29,10 @@
         ];
       };
 
-      hardware.intelgpu.driver = "xe";
+      hardware.intelgpu = {
+        driver = "xe";
+        vaapiDriver = "intel-media-driver";
+      };
       boot.kernelParams = [
         "i915.force_probe=!a721"
         "xe.force_probe=a721"
@@ -41,10 +44,7 @@
         vdso32 = true;
       };
 
-      virtualisation.waydroid = {
-        enable = true;
-        package = pkgs.waydroid-nftables;
-      };
+      virtualisation.waydroid.enable = true;
 
       services.iio-niri.enable = true;
     };

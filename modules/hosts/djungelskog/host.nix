@@ -3,13 +3,13 @@
 
   den.aspects.djungelskog = {
     includes = [
-      den.aspects.telemetry.node
       den.aspects.desktop
-      den.aspects.laptop
       den.aspects.gaming
       den.aspects.intel
-      den.aspects.secureboot
+      den.aspects.laptop
       den.aspects.niri
+      den.aspects.secureboot
+      den.aspects.telemetry.node
     ];
 
     nixos = {
@@ -27,6 +27,9 @@
         "usb_storage"
         "xhci_pci"
       ];
+
+      # intel-media-driver requires broadwell or newer
+      hardware.intelgpu.vaapiDriver = "intel-vaapi-driver";
 
       services.fwupd.enable = true;
 
