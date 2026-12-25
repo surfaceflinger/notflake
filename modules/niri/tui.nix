@@ -61,7 +61,6 @@
 
       programs.ashell.settings.settings = {
         audio_sinks_more_cmd = tui "wiremix";
-        audio_sources_more_cmd = tui "wiremix";
         wifi_more_cmd = tui "wifitui --theme=${config.xdg.configHome}/wifitui/theme.toml";
         vpn_more_cmd = tui "nmtui";
         bluetooth_more_cmd = tui "bluetuith";

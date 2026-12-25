@@ -39,26 +39,27 @@
             grouped = true;
           };
 
-          settings.indicators = [
-            "IdleInhibitor"
-            "PowerProfile"
-            "Audio"
-            "Microphone"
-            "Bluetooth"
-            "Network"
-            "Vpn"
-            "Battery"
-            "Brightness"
-            "PeripheralBattery"
-          ];
-
-          settings.lock_cmd = lib.getExe pkgs.hyprlock;
-          # an explicit click should not be blocked by idle inhibitors
-          settings.suspend_cmd = "${lib.getExe' pkgs.systemd "systemctl"} suspend --ignore-inhibitors";
-          # quit niri so ly comes back instead of leaving a dead session behind
-          settings.logout_cmd = "niri msg action quit";
-          # wiremix and the ashell OSD should allow the same overdrive
-          settings.max_volume = 150;
+          settings = {
+            indicators = [
+              "IdleInhibitor"
+              "PowerProfile"
+              "Audio"
+              "Microphone"
+              "Bluetooth"
+              "Network"
+              "Vpn"
+              "Battery"
+              "Brightness"
+              "PeripheralBattery"
+            ];
+            lock_cmd = lib.getExe pkgs.hyprlock;
+            # an explicit click should not be blocked by idle inhibitors
+            suspend_cmd = "${lib.getExe' pkgs.systemd "systemctl"} suspend --ignore-inhibitors";
+            # quit niri so ly comes back instead of leaving a dead session behind
+            logout_cmd = "niri msg action quit";
+            # wiremix and the ashell OSD should allow the same overdrive
+            max_volume = 150;
+          };
 
           media_player.menu_visualizer = true;
           # a title in the bar widens the right group and pushes the clock off-center

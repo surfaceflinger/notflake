@@ -46,33 +46,19 @@
             gaps = 0;
 
             # focus-ring draws outside the window and clips at gaps 0; an inner 2px border stays visible
-            border = {
-              enable = true;
-              width = 2;
-            };
-            focus-ring.enable = false;
+            border.width = 2;
           };
 
           input = {
             keyboard.xkb.layout = "pl";
-            touchpad = {
-              tap = true;
-              natural-scroll = false;
-            };
+            touchpad.natural-scroll = false;
             mouse.accel-profile = "flat";
 
-            # the power key goes to logind, see desktop-env
+            # the power key goes to logind, see modules/desktop/desktop.nix
             power-key-handling.enable = false;
           };
 
           hotkey-overlay.skip-at-startup = true;
-          screenshot.path = "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png";
-          gestures.hot-corners = {
-            top-left = true;
-            top-right = false;
-            bottom-left = false;
-            bottom-right = false;
-          };
 
           window-rules = [
             {
@@ -80,15 +66,13 @@
               draw-border-with-background = false;
             }
             {
-              matches = [ { app-id = "^(bitwarden|org\\.telegram\\.desktop|vesktop)$"; } ];
-              open-on-workspace = "1";
-            }
-            {
               matches = [ { app-id = "^org\\.telegram\\.desktop$"; } ];
+              open-on-workspace = "1";
               default-column-width.proportion = 0.33333;
             }
             {
               matches = [ { app-id = "^vesktop$"; } ];
+              open-on-workspace = "1";
               default-column-width.proportion = 0.66667;
             }
             {
@@ -101,7 +85,7 @@
               open-on-workspace = "2";
             }
             {
-              matches = [ { app-id = "^(lunarclient|org\\.prismlauncher\\.PrismLauncher|slack)$"; } ];
+              matches = [ { app-id = "^(lunarclient|org\\.prismlauncher\\.PrismLauncher)$"; } ];
               open-on-workspace = "3";
             }
             {

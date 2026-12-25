@@ -1,0 +1,42 @@
+--- a/src/core/Hypridle.cpp
++++ b/src/core/Hypridle.cpp
+@@ -104,6 +104,1 @@ void CHypridle::run() {
+-    if (!m_sWaylandState.lockNotifier)
+-        Debug::log(WARN,
+-                   "Compositor is missing hyprland-lock-notify-v1!\n"
+-                   "general:inhibit_sleep=3, general:on_lock_cmd and general:on_unlock_cmd will not work.");
+-
+     static const auto INHIBIT  = g_pConfigManager->getValue<Hyprlang::INT>("general:inhibit_sleep");
+@@ -128,4 +123,3 @@ void CHypridle::run() {
+         case 3: // wait until locked
+-            if (m_sWaylandState.lockNotifier)
+-                m_inhibitSleepBehavior = SLEEP_INHIBIT_LOCK_NOTIFY;
++            m_inhibitSleepBehavior = SLEEP_INHIBIT_LOCK_NOTIFY;
+             break;
+@@ -141,4 +135,4 @@ void CHypridle::run() {
+     setupDBUS();
+-    if (m_inhibitSleepBehavior != SLEEP_INHIBIT_NONE)
++    if (m_inhibitSleepBehavior != SLEEP_INHIBIT_NONE && !m_isLocked)
+         inhibitSleep();
+     enterEventLoop();
+@@ -612,2 +606,20 @@ void CHypridle::setupDBUS() {
+         m_sDBUSState.login = sdbus::createProxy(*m_sDBUSState.connection, sdbus::ServiceName{"org.freedesktop.login1"}, sdbus::ObjectPath{"/org/freedesktop/login1"});
++
++        if (!m_sWaylandState.lockNotifier && m_inhibitSleepBehavior == SLEEP_INHIBIT_LOCK_NOTIFY) {
++            m_sDBUSState.connection->addMatch(
++                "type='signal',sender='org.freedesktop.login1',path='" + path +
++                    "',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',arg0='org.freedesktop.login1.Session'",
++                [this](sdbus::Message msg) {
++                    std::string interface;
++                    std::map<std::string, sdbus::Variant> changed;
++                    msg >> interface >> changed;
++                    if (const auto hint = changed.find("LockedHint"); hint != changed.end()) {
++                        const bool locked = hint->second.get<bool>();
++                        if (locked != m_isLocked)
++                            locked ? onLocked() : onUnlocked();
++                    }
++                });
++            const auto session = sdbus::createProxy(*systemConnection, sdbus::ServiceName{"org.freedesktop.login1"}, path);
++            m_isLocked = session->getProperty("LockedHint").onInterface("org.freedesktop.login1.Session").get<bool>();
++        }
+     } catch (std::exception& e) { Debug::log(WARN, "Couldn't connect to logind service ({})", e.what()); }
