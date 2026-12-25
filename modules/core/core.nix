@@ -1,6 +1,8 @@
 { inputs, ... }: {
-  den.aspects.core.nixos = {
+  den.aspects.core.nixos = { lib, pkgs, ... }: {
     imports = [ inputs.nixos-core.nixosModules.default ];
+
+    boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_7_3;
 
     system.nixos-core.enable = true;
 
