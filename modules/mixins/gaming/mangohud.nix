@@ -1,5 +1,5 @@
 {
-  den.aspects.desktop.homeManager =
+  den.aspects.gaming.homeManager =
     { config, ... }:
     let
       c = config.lib.stylix.colors;
@@ -7,8 +7,7 @@
     {
       programs.mangohud.enable = true;
 
-      # plain text: the nix settings module sorts keys, and the trailing exec
-      # lines cannot be expressed twice as attributes
+      # mangohud needs ordered keys and repeated exec lines
       xdg.configFile."MangoHud/MangoHud.conf".text = ''
         toggle_fps_limit=F1
         toggle_hud=Shift_R+F12
