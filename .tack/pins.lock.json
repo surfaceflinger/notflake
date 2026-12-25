@@ -26,10 +26,10 @@
     "nixos-core": "github:manic-systems/nixos-core?ref=main",
     "nixos-hardware": "github:NixOS/nixos-hardware?ref=master",
     "nixpkgs": "github:NixOS/nixpkgs?ref=master",
-    "phantomstyle": "github:surfaceflinger/phantomstyle?ref=master",
     "ponytail": "github:DietrichGebert/ponytail?ref=main",
     "qshell": "github:surfaceflinger/qshell?ref=main",
     "qt-agent-skills": "github:TheQtCompanyRnD/agent-skills?ref=main",
+    "qtbijou": "github:surfaceflinger/QtBijou?ref=master",
     "rtremotesf": "github:surfaceflinger/rtremotesf?ref=master",
     "schizofox": "github:schizofox/schizofox?ref=main",
     "srvos": "github:nix-community/srvos?ref=main",
@@ -369,15 +369,6 @@
     "narHash": "sha256-OmshNvn2vupOFpYinLUu+1Dnpu4n7Q5N3ggGVNHpkUI=",
     "lastModified": 1785031560
   },
-  "phantomstyle": {
-    "type": "github",
-    "owner": "surfaceflinger",
-    "repo": "phantomstyle",
-    "rev": "2d1637e91fbd9a3c69375963c3112513fe1be783",
-    "narHash": "sha256-Yu3Pyz7p/ETRI++9Xe5fCfORmbXSU8dYhIFNXwB4PoY=",
-    "lastModified": 1796567586,
-    "public": true
-  },
   "ponytail": {
     "type": "github",
     "owner": "DietrichGebert",
@@ -411,6 +402,15 @@
       "hash": "sha256-9Uoo07u30yRa4oqkuovawyiRQcmJmVedy0ifJpb7fAE=",
       "outHash": "sha256-CxcwajlMWoL38MEwGQnOT+KyXiFhnbVmykMG/LvbraY="
     },
+    "public": true
+  },
+  "qtbijou": {
+    "type": "github",
+    "owner": "surfaceflinger",
+    "repo": "QtBijou",
+    "rev": "96ca1c87671b27487dde0e38d6251341f083952b",
+    "narHash": "sha256-9OABpBmJ45OZSFaB61QEmVdYNsrDj27VFJVGywToGBU=",
+    "lastModified": 1798234200,
     "public": true
   },
   "rtremotesf": {

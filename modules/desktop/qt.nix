@@ -35,7 +35,7 @@
         argb = hex: "#ff${hex}";
 
         # QPalette::ColorRole order (0..21, including NoRole at 17 and Accent at 21)
-        # phantom derives borders and bevels from Window and expects Base < Window < Button
+        # qtbijou derives borders and bevels from Window and expects Base < Window < Button
         mkPalette =
           {
             fg,
@@ -88,7 +88,7 @@
         };
       in
       {
-        imports = [ inputs.phantomstyle.homeModules.default ];
+        imports = [ inputs.qtbijou.homeModules.default ];
 
         qt.enableQt5 = false;
 

@@ -12,7 +12,7 @@
     let
       inherit (pkgs) lib;
       base16 = inputs.stylix.inputs.base16.lib { inherit pkgs lib; };
-      colors = base16.mkSchemeAttrs (root + "/modules/desktop/moss-grey.yaml");
+      colors = base16.mkSchemeAttrs "${pkgs.base16-schemes}/share/themes/default-dark.yaml";
       scope = lib.makeScope pkgs.newScope (
         self:
         {

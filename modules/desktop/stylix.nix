@@ -1,5 +1,5 @@
 { inputs, self, ... }: {
-  den.aspects.desktop.homeManager = { pkgs, ... }: {
+  den.aspects.desktop.homeManager = { lib, pkgs, ... }: {
     imports = [ inputs.stylix.homeModules.stylix ];
 
     stylix = {
@@ -23,7 +23,7 @@
         package = pkgs.kdePackages.oxygen-icons;
       };
 
-      base16Scheme = ./moss-grey.yaml;
+      base16Scheme = lib.mkDefault "${pkgs.base16-schemes}/share/themes/default-dark.yaml";
 
       cursor = {
         name = "shiina-mayuri-cursor";

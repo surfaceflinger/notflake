@@ -71,9 +71,10 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Theme
 
-- Everything comes from stylix (`modules/desktop/stylix.nix`): the
-  vendored `moss-grey` base16 scheme, fonts, cursor, icons, and
-  `autoEnable = true` with explicit `enable = false` for gnome (no GNOME
+- Everything comes from stylix (`modules/desktop/stylix.nix`): the generic
+  `default-dark` scheme from `pkgs.base16-schemes` by default (overridden to
+  `modules/users/nat/desktop/pink-dark.yaml` for `nat`), fonts, cursor, icons,
+  and `autoEnable = true` with explicit `enable = false` for gnome (no GNOME
   Shell), river (unused), mangohud (manual interpolation), and wpaperd
   (directory cycling).
 - Reference `config.lib.stylix.colors` (`.withHashtag` when the consumer wants

@@ -9,6 +9,8 @@
       };
     in
     {
+      stylix.base16Scheme = ./pink-dark.yaml;
+
       programs.k9s.enable = true;
       services.podman.enable = true;
 
