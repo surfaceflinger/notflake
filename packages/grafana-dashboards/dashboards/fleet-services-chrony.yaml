@@ -1,300 +1,203 @@
 title: Fleet / Services / Chrony
-uid: fleet-services-chrony
-tags: [Fleet, Time, Prometheus]
-timezone: browser
-refresh: 30s
-time:
-  from: now-6h
-  to: now
-schemaVersion: 39
-graphTooltip: 1
-editable: true
+description: Compare Chrony tracking and NTP source measurements with each host’s kernel clock.
+tags: [Fleet, Fleet services, Time, Prometheus]
 links:
-  - title: Overview
-    url: /d/fleet-views-overview
-    type: link
-    icon: dashboard
-  - title: Host detail
-    url: /d/fleet-views-host
-    type: link
-    icon: dashboard
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: /d/fleet-views-host, keepTime: true }
+  - { title: Scrapes, type: link, url: /d/fleet-services-observability, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
 panels:
   - id: 1
     type: stat
-    title: Worst offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 0, y: 0 }
+    title: Peak absolute offset
+    maxDataPoints: 180
+    gridPos: { h: 5, w: 4, x: 0, y: 0 }
     fieldConfig:
       defaults:
         unit: ms
         decimals: 2
-        thresholds:
-          mode: absolute
+        thresholds: &offset
           steps:
             - { color: green, value: null }
             - { color: orange, value: 1 }
             - { color: red, value: 10 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &trend
       colorMode: value
-      graphMode: none
+      graphMode: area
       textMode: value
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: max(abs(chrony_tracking_last_offset_seconds{host!=""})) * 1000
   - id: 2
     type: stat
     title: Worst RMS offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 4, y: 0 }
+    maxDataPoints: 180
+    gridPos: { h: 5, w: 4, x: 4, y: 0 }
     fieldConfig:
       defaults:
         unit: ms
         decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: orange, value: 1 }
-            - { color: red, value: 10 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *offset
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: max(chrony_tracking_rms_offset_seconds{host!=""}) * 1000
   - id: 3
     type: stat
-    title: Worst skew (ppm)
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 8, y: 0 }
+    title: Largest skew
+    gridPos: { h: 5, w: 4, x: 8, y: 0 }
     fieldConfig:
       defaults:
-        unit: none
+        unit: ppm
         decimals: 2
-        thresholds:
-          mode: absolute
+        thresholds: &blueValue
           steps:
             - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &stat
       colorMode: value
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: max(chrony_tracking_skew_ppms{host!=""})
+      - expr: max(chrony_tracking_skew_ppms{host!=""})
   - id: 4
     type: stat
-    title: Worst frequency (ppm)
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 12, y: 0 }
+    title: Largest frequency error
+    gridPos: { h: 5, w: 4, x: 12, y: 0 }
     fieldConfig:
       defaults:
-        unit: none
+        unit: ppm
         decimals: 2
         thresholds:
-          mode: absolute
           steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+            - { color: purple, value: null }
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: max(abs(chrony_tracking_frequency_ppms{host!=""}))
+      - expr: max(abs(chrony_tracking_frequency_ppms{host!=""}))
   - id: 5
     type: stat
-    title: Unsynced hosts
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 16, y: 0 }
+    title: Chrony unsynced
+    description: Reporting Chrony instances without a reference stratum.
+    gridPos: { h: 5, w: 4, x: 16, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
+        thresholds: &positiveRed
           steps:
             - { color: green, value: null }
             - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &status
       colorMode: background
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: count(chrony_tracking_stratum{host!=""} == 0) or vector(0)
+      - expr: sum(chrony_tracking_stratum{host!=""} == bool 0)
   - id: 6
     type: stat
     title: Kernel unsynced
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 20, y: 0 }
+    description: Includes all hosts in the node job that expose the kernel sync flag.
+    gridPos: { h: 5, w: 4, x: 20, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+        thresholds: *positiveRed
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(node_timex_sync_status{job="node",host!=""} == 0) or vector(0)
+      - expr: sum(node_timex_sync_status{job="node",host!=""} == bool 0)
   - id: 7
     type: stat
-    title: Root delay
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 6 }
+    title: Max root delay
+    gridPos: { h: 3, w: 6, x: 0, y: 5 }
     fieldConfig:
       defaults:
         unit: ms
         decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: max(chrony_tracking_root_delay_seconds{host!=""}) * 1000
+      - expr: max(chrony_tracking_root_delay_seconds{host!=""}) * 1000
   - id: 8
     type: stat
-    title: Root dispersion
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 6 }
+    title: Max root dispersion
+    gridPos: { h: 3, w: 6, x: 6, y: 5 }
     fieldConfig:
       defaults:
         unit: ms
         decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: max(chrony_tracking_root_dispersion_seconds{host!=""}) * 1000
+      - expr: max(chrony_tracking_root_dispersion_seconds{host!=""}) * 1000
   - id: 9
     type: stat
-    title: Worst stratum
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 6 }
+    title: Highest stratum
+    gridPos: { h: 3, w: 6, x: 12, y: 5 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: max(chrony_tracking_stratum{host!=""})
+      - expr: max(chrony_tracking_stratum{host!=""})
   - id: 10
     type: stat
-    title: Sources
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 6 }
+    title: Source associations
+    gridPos: { h: 3, w: 6, x: 18, y: 5 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(chrony_sources_peer_offset_seconds{host!=""})
+      - expr: count(chrony_sources_peer_offset_seconds{host!=""})
   - id: 11
     type: row
-    title: Hosts
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 11 }
-    panels: []
+    title: Clocks · synchronization and root distance
+    gridPos: { h: 1, w: 24, x: 0, y: 8 }
   - id: 12
     type: table
-    title: Hosts (now)
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 9, w: 24, x: 0, y: 12 }
+    title: Tracking by host · highest RMS first
+    gridPos: { h: 6, w: 24, x: 0, y: 9 }
     fieldConfig:
       defaults:
         unit: none
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
       overrides:
-        - matcher: { id: byName, options: "offset ms" }
+        - matcher: { id: byName, options: host }
           properties:
-            - id: unit
-              value: ms
-        - matcher: { id: byName, options: "rms ms" }
+            - id: links
+              value:
+                - title: Inspect ${__value.raw}
+                  url: /d/fleet-views-host?var-host=${__value.raw}&${__url_time_range}
+        - matcher: { id: byRegexp, options: "^(offset|RMS|root delay)$" }
           properties:
-            - id: unit
-              value: ms
-        - matcher: { id: byName, options: "root delay ms" }
+            - { id: unit, value: ms }
+            - { id: decimals, value: 3 }
+        - matcher: { id: byRegexp, options: "^(skew|frequency)$" }
           properties:
-            - id: unit
-              value: ms
-    options:
-      showHeader: true
-      cellHeight: sm
+            - { id: unit, value: ppm }
+            - { id: decimals, value: 3 }
+        - matcher: { id: byName, options: RMS }
+          properties:
+            - { id: color, value: { mode: thresholds } }
+            - { id: thresholds, value: *offset }
+            - { id: custom.cellOptions, value: { type: color-text } }
+        - matcher: { id: byName, options: stratum }
+          properties:
+            - { id: custom.cellOptions, value: { type: color-text } }
+            - id: mappings
+              value:
+                - type: value
+                  options:
+                    "0": { text: Unsynced, color: red, index: 0 }
     transformations:
-      - id: organize
-        options:
-          excludeByName:
-            Time: true
-            __name__: true
+      - id: filterFieldsByName
+        options: { exclude: { names: [Time, __name__] } }
       - id: merge
         options: {}
       - id: organize
@@ -304,102 +207,125 @@ panels:
             instance: true
             job: true
           renameByName:
-            "Value #A": offset ms
-            "Value #B": rms ms
-            "Value #C": skew ppm
-            "Value #D": freq ppm
+            "Value #A": offset
+            "Value #B": RMS
+            "Value #C": skew
+            "Value #D": frequency
             "Value #E": stratum
-            "Value #F": root delay ms
+            "Value #F": root delay
+            "Value #G": sources
       - id: sortBy
         options:
           sort:
-            - { field: "offset ms", desc: true }
+            - { field: RMS, desc: true }
     targets:
       - refId: A
-        instant: true
-        format: table
         expr: chrony_tracking_last_offset_seconds{host!=""} * 1000
       - refId: B
-        instant: true
-        format: table
         expr: chrony_tracking_rms_offset_seconds{host!=""} * 1000
       - refId: C
-        instant: true
-        format: table
         expr: chrony_tracking_skew_ppms{host!=""}
       - refId: D
-        instant: true
-        format: table
         expr: chrony_tracking_frequency_ppms{host!=""}
       - refId: E
-        instant: true
-        format: table
         expr: chrony_tracking_stratum{host!=""}
       - refId: F
-        instant: true
-        format: table
         expr: chrony_tracking_root_delay_seconds{host!=""} * 1000
+      - refId: G
+        expr: count by (host) (chrony_sources_peer_offset_seconds{host!=""})
+  - id: 30
+    type: state-timeline
+    title: Chrony and kernel sync
+    description: Compares a nonzero Chrony tracking stratum with the kernel sync flag on hosts with a Chrony target.
+    gridPos: { h: 6, w: 12, x: 0, y: 15 }
+    fieldConfig:
+      defaults:
+        color: { mode: fixed, fixedColor: text }
+        custom: { fillOpacity: 80, lineWidth: 0, spanNulls: false }
+        mappings:
+          - type: value
+            options:
+              "1": { text: Synced, color: green, index: 0 }
+              "0": { text: Unsynced, color: red, index: 1 }
+        links: &host
+          - title: Inspect ${__field.labels.host}
+            url: /d/fleet-views-host?var-host=${__field.labels.host}&${__url_time_range}
+    options:
+      mergeValues: true
+      rowHeight: 0.75
+      showValue: never
+      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+      tooltip: { mode: single }
+    targets:
+      - refId: A
+        expr: chrony_tracking_stratum{host!=""} > bool 0
+        legendFormat: "{{host}} · Chrony"
+      - refId: B
+        expr: node_timex_sync_status{host!=""} and on (host) up{job="chrony"}
+        legendFormat: "{{host}} · kernel"
+  - id: 31
+    type: timeseries
+    title: Root distance by host
+    description: Half the round-trip delay to the reference clock plus root dispersion, combining path delay and clock uncertainty.
+    gridPos: { h: 6, w: 12, x: 12, y: 15 }
+    fieldConfig: &timing
+      defaults:
+        unit: ms
+        min: 0
+        links: *host
+        color: { mode: palette-classic-by-name }
+        custom: { lineInterpolation: linear, lineWidth: 2, fillOpacity: 15, gradientMode: opacity, showPoints: never }
+    options: &compare
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, max] }
+      tooltip: { mode: multi, sort: desc }
+    targets:
+      - expr: 1000 * (chrony_tracking_root_delay_seconds{host!=""} / 2 + chrony_tracking_root_dispersion_seconds{host!=""})
+        legendFormat: "{{host}}"
   - id: 13
     type: row
-    title: Offsets
-    collapsed: false
+    title: Tracking · offset and frequency correction
     gridPos: { h: 1, w: 24, x: 0, y: 21 }
-    panels: []
   - id: 14
     type: timeseries
     title: Tracking offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 22 }
-    fieldConfig:
+    fieldConfig: &signedOffset
       defaults:
         unit: ms
+        links: *host
+        color: { mode: palette-classic-by-name }
         custom:
+          axisCenteredZero: true
           drawStyle: line
           lineInterpolation: linear
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+    options: &signed
+      legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [min, lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: chrony_tracking_last_offset_seconds{host!=""} * 1000
+      - expr: chrony_tracking_last_offset_seconds{host!=""} * 1000
         legendFormat: "{{host}}"
   - id: 15
     type: timeseries
     title: RMS offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 22 }
-    fieldConfig:
-      defaults:
-        unit: ms
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    fieldConfig: *timing
+    options: *compare
     targets:
-      - refId: A
-        expr: chrony_tracking_rms_offset_seconds{host!=""} * 1000
+      - expr: chrony_tracking_rms_offset_seconds{host!=""} * 1000
         legendFormat: "{{host}}"
   - id: 16
     type: timeseries
-    title: Skew (ppm)
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Frequency skew
     gridPos: { h: 8, w: 12, x: 0, y: 30 }
     fieldConfig:
       defaults:
-        unit: none
+        unit: ppm
+        links: *host
+        color: { mode: palette-classic-by-name }
         min: 0
         custom:
           drawStyle: line
@@ -408,22 +334,19 @@ panels:
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *compare
     targets:
-      - refId: A
-        expr: chrony_tracking_skew_ppms{host!=""}
+      - expr: chrony_tracking_skew_ppms{host!=""}
         legendFormat: "{{host}}"
   - id: 17
     type: timeseries
-    title: Frequency (ppm)
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Frequency error
     gridPos: { h: 8, w: 12, x: 12, y: 30 }
     fieldConfig:
       defaults:
-        unit: none
+        unit: ppm
+        links: *host
+        color: { mode: palette-classic-by-name }
         custom:
           drawStyle: line
           lineInterpolation: linear
@@ -431,164 +354,96 @@ panels:
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *signed
     targets:
-      - refId: A
-        expr: chrony_tracking_frequency_ppms{host!=""}
+      - expr: chrony_tracking_frequency_ppms{host!=""}
         legendFormat: "{{host}}"
   - id: 18
     type: row
-    title: Sources
-    collapsed: false
+    title: Sources · sample age and network delay
     gridPos: { h: 1, w: 24, x: 0, y: 38 }
-    panels: []
   - id: 19
     type: timeseries
     title: Source offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 39 }
     fieldConfig:
       defaults:
         unit: ms
-        custom:
+        links: *host
+        color: { mode: palette-classic-by-name }
+        custom: &lines
           drawStyle: line
           lineInterpolation: linear
           lineWidth: 1
           fillOpacity: 0
           gradientMode: none
           showPoints: never
-      overrides: []
-    options:
+    options: &meanMax
       legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [mean, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: chrony_sources_peer_offset_seconds{host!=""} * 1000
+      - expr: chrony_sources_peer_offset_seconds{host!=""} * 1000
         legendFormat: "{{host}} {{source_name}}"
   - id: 20
     type: timeseries
     title: Source age
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 39 }
     fieldConfig:
       defaults:
         unit: s
+        links: *host
+        color: { mode: palette-classic-by-name }
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 1
-          fillOpacity: 0
-          gradientMode: none
-          showPoints: never
-      overrides: []
+        custom: *lines
     options:
       legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: chrony_sources_last_sample_age_seconds{host!=""}
+      - expr: chrony_sources_last_sample_age_seconds{host!=""}
         legendFormat: "{{host}} {{source_name}}"
   - id: 21
     type: timeseries
     title: Source delay
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 47 }
-    fieldConfig:
+    fieldConfig: &sourceTiming
       defaults:
         unit: ms
+        links: *host
+        color: { mode: palette-classic-by-name }
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 1
-          fillOpacity: 0
-          gradientMode: none
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [mean, max] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *meanMax
     targets:
-      - refId: A
-        expr: chrony_sources_peer_delay_seconds{host!=""} * 1000
+      - expr: chrony_sources_peer_delay_seconds{host!=""} * 1000
         legendFormat: "{{host}} {{source_name}}"
   - id: 22
     type: timeseries
     title: Source dispersion
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 47 }
-    fieldConfig:
-      defaults:
-        unit: ms
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 1
-          fillOpacity: 0
-          gradientMode: none
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [mean, max] }
-      tooltip: { mode: multi, sort: desc }
+    fieldConfig: *sourceTiming
+    options: *meanMax
     targets:
-      - refId: A
-        expr: chrony_sources_peer_dispersion_seconds{host!=""} * 1000
+      - expr: chrony_sources_peer_dispersion_seconds{host!=""} * 1000
         legendFormat: "{{host}} {{source_name}}"
   - id: 23
     type: row
     title: Kernel
-    collapsed: false
     gridPos: { h: 1, w: 24, x: 0, y: 55 }
-    panels: []
   - id: 24
     type: timeseries
     title: PLL offset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 56 }
-    fieldConfig:
-      defaults:
-        unit: ms
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    fieldConfig: *signedOffset
+    options: *signed
     targets:
-      - refId: A
-        expr: node_timex_offset_seconds{host!=""} * 1000
+      - expr: node_timex_offset_seconds{host!=""} * 1000
         legendFormat: "{{host}}"
   - id: 25
     type: timeseries
     title: Kernel error
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 56 }
-    fieldConfig:
-      defaults:
-        unit: ms
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    fieldConfig: *timing
+    options: *compare
     targets:
       - refId: A
         expr: node_timex_maxerror_seconds{host!=""} * 1000
@@ -598,77 +453,41 @@ panels:
         legendFormat: "{{host}} estimated error"
   - id: 26
     type: row
-    title: Service
-    collapsed: false
+    title: Chrony exporters and systemd
     gridPos: { h: 1, w: 24, x: 0, y: 64 }
-    panels: []
   - id: 27
     type: stat
     title: Targets up
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 0, y: 65 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(up{job="chrony"} == 1)
+      - expr: sum(up{job="chrony"})
   - id: 28
     type: stat
     title: Targets down
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 8, y: 65 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+        thresholds: *positiveRed
+    options: *status
     targets:
-      - refId: A
-        instant: true
-        expr: count(up{job="chrony"} == 0) or vector(0)
+      - expr: sum(up{job="chrony"} == bool 0)
   - id: 29
     type: stat
-    title: chronyd units
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Active chronyd units · reporting nodes
     gridPos: { h: 5, w: 8, x: 16, y: 65 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(node_systemd_unit_state{job="node",name="chronyd.service",state="active"} == 1)
+      - expr: sum(node_systemd_unit_state{job="node",name="chronyd.service",state="active"})

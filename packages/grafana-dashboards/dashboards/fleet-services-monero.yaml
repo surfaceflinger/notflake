@@ -1,178 +1,73 @@
 title: Fleet / Services / Monero
-uid: fleet-services-monero
-tags: [Fleet, Monero, Prometheus]
-timezone: browser
-refresh: 30s
-time:
-  from: now-6h
-  to: now
-schemaVersion: 39
-graphTooltip: 1
-editable: true
+description: Chain progress and transaction activity from the restricted get_info endpoint, with host and ZFS measurements.
+tags: [Fleet, Fleet services, Monero, Prometheus]
 links:
-  - title: Overview
-    url: /d/fleet-views-overview
-    type: link
-    icon: dashboard
-  - title: Host detail
-    url: /d/fleet-views-host
-    type: link
-    icon: dashboard
-  - title: Storage
-    url: /d/fleet-views-storage
-    type: link
-    icon: dashboard
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: "/d/fleet-views-host?var-host=${host}", keepTime: true }
+  - { title: Storage, type: link, url: /d/fleet-views-storage, keepTime: true }
+  - { title: Scrapes, type: link, url: /d/fleet-services-observability, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
 templating:
   list:
-    - name: host
-      label: Host
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(up{service="monero"}, host)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
-    - name: dataset
-      label: Dataset
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(zfs_dataset_used_bytes{host="$host",name=~".*/monero"}, name)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
+    - { name: host, label: Host, query: "label_values(up{service=\"monero\"}, host)" }
+    - { name: dataset, label: Dataset, query: "label_values(zfs_dataset_used_bytes{host=\"$host\",name=~\".*/monero\"}, name)" }
 panels:
   - id: 1
     type: stat
-    title: Chain
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 0, y: 0 }
+    title: Chain sync
+    gridPos: { h: 4, w: 6, x: 0, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        mappings:
+        mappings: &syncStates
           - type: value
             options:
-              "1": { text: synced, index: 0 }
-              "0": { text: syncing, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: orange, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_synchronized{host="$host"}
-  - id: 2
-    type: stat
-    title: Height
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 4, y: 0 }
-    fieldConfig:
-      defaults:
-        unit: none
-        decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+              "1": { text: Synced, color: green, index: 0 }
+              "0": { text: Unsynced, color: orange, index: 1 }
+    options: &stat
       colorMode: value
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: monero_height{host="$host"}
+      - expr: monero_synchronized{host="$host"}
+  - id: 2
+    type: stat
+    title: Local height
+    gridPos: { h: 4, w: 6, x: 6, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: &blueValue
+          steps:
+            - { color: blue, value: null }
+    options: *stat
+    targets:
+      - expr: monero_height{host="$host"}
   - id: 3
     type: stat
-    title: TX pool
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 8, y: 0 }
+    title: Pending transactions
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 6, x: 12, y: 0 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
+        thresholds: &purpleValue
           steps:
-            - { color: blue, value: null }
-      overrides: []
+            - { color: purple, value: null }
     options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
       colorMode: value
-      graphMode: none
+      graphMode: area
       textMode: value
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: monero_tx_pool_size{host="$host"}
-  - id: 4
-    type: stat
-    title: Database
-    description: Reported by monerod, which is larger than the dataset because of logs and indexes.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 12, y: 0 }
-    fieldConfig:
-      defaults:
-        unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_database_size{host="$host"}
-  - id: 5
-    type: stat
-    title: Dataset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 16, y: 0 }
-    fieldConfig:
-      defaults:
-        unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
   - id: 6
     type: stat
-    title: Daemon
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 20, y: 0 }
+    title: Daemon mode
+    description: The daemon’s offline flag describes how it was started. The scrape indicator tracks RPC collection.
+    gridPos: { h: 4, w: 6, x: 18, y: 0 }
     fieldConfig:
       defaults:
         unit: none
@@ -182,164 +77,178 @@ panels:
               "0": { text: online, index: 0 }
               "1": { text: offline, index: 1 }
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
             - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: *stat
+    targets:
+      - expr: monero_offline{host="$host"}
+  - id: 9
+    type: stat
+    title: Estimated network hashrate
+    description: Current block difficulty divided by the target block interval.
+    gridPos: { h: 4, w: 8, x: 0, y: 4 }
+    fieldConfig:
+      defaults:
+        unit: Hs
+        decimals: 2
+        thresholds: *blueValue
+    options: *stat
+    targets:
+      - expr: monero_difficulty{host="$host"} / monero_target{host="$host"}
+  - id: 5
+    type: stat
+    title: Dataset used
+    gridPos: { h: 4, w: 6, x: 8, y: 4 }
+    fieldConfig:
+      defaults:
+        links: &storage
+          - { title: Inspect pools and datasets, url: "/d/fleet-views-storage?${__url_time_range}" }
+        unit: bytes
+        thresholds: *purpleValue
+    options: *stat
+    targets:
+      - expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
+  - id: 10
+    type: stat
+    title: Dataset free
+    gridPos: { h: 4, w: 6, x: 14, y: 4 }
+    fieldConfig:
+      defaults:
+        links: *storage
+        unit: bytes
+        thresholds: *blueValue
+    options: *stat
+    targets:
+      - expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
+  - id: 40
+    type: stat
+    title: RPC scrape
+    gridPos: { h: 4, w: 4, x: 20, y: 4 }
+    fieldConfig:
+      defaults:
+        links: &scrapes
+          - { title: Inspect scrapes, url: "/d/fleet-services-observability?${__url_time_range}" }
+        mappings: &scrapeStates
+          - type: value
+            options:
+              "1": { text: Up, color: green, index: 0 }
+              "0": { text: Down, color: red, index: 1 }
+    options: &status
       colorMode: background
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: monero_offline{host="$host"}
-  - id: 7
-    type: stat
-    title: Incoming peers
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 6 }
-    fieldConfig:
-      defaults:
-        unit: short
-        decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_incoming_connections_count{host="$host"}
-  - id: 8
-    type: stat
-    title: Outgoing peers
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 6 }
-    fieldConfig:
-      defaults:
-        unit: short
-        decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_outgoing_connections_count{host="$host"}
-  - id: 9
-    type: stat
-    title: Network hashrate
-    description: Difficulty divided by the target block time; the 1h rate of cumulative difficulty is what the chain actually produced.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 6 }
-    fieldConfig:
-      defaults:
-        unit: Hs
-        decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_difficulty{host="$host"} / monero_target{host="$host"}
-  - id: 10
-    type: stat
-    title: Dataset free
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 6 }
-    fieldConfig:
-      defaults:
-        unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
+      - expr: up{service="monero",host="$host"}
   - id: 11
     type: row
-    title: Chain
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 11 }
-    panels: []
-  - id: 12
-    type: timeseries
-    title: Height
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 12 }
+    title: Chain · sync, block production and transactions
+    gridPos: { h: 1, w: 24, x: 0, y: 8 }
+  - id: 41
+    type: state-timeline
+    title: Sync and RPC collection
+    description: The daemon reports whether it is synchronized and whether it is busy syncing. The last row shows Prometheus scrapes of the JSON probe.
+    gridPos: { h: 6, w: 12, x: 0, y: 9 }
     fieldConfig:
       defaults:
-        unit: short
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
+        color: { mode: fixed, fixedColor: text }
+        custom: { fillOpacity: 80, lineWidth: 0, spanNulls: false }
+        mappings: *syncStates
+      overrides:
+        - matcher: { id: byName, options: Sync activity }
+          properties:
+            - id: mappings
+              value:
+                - type: value
+                  options:
+                    "0": { text: Idle, color: blue, index: 0 }
+                    "1": { text: Syncing, color: orange, index: 1 }
+        - matcher: { id: byName, options: Scrape }
+          properties:
+            - { id: mappings, value: *scrapeStates }
+            - { id: links, value: *scrapes }
+    options:
+      mergeValues: true
+      rowHeight: 0.75
+      showValue: auto
+      legend: { showLegend: false }
+      tooltip: { mode: single }
+    targets:
+      - refId: A
+        expr: monero_synchronized{host="$host"}
+        legendFormat: Chain
+      - refId: B
+        expr: monero_busy_syncing{host="$host"}
+        legendFormat: Sync activity
+      - refId: C
+        expr: up{service="monero",host="$host"}
+        legendFormat: Scrape
+  - id: 42
+    type: timeseries
+    title: Local height gain · rolling 1h
+    description: Net blocks gained by this node versus the expected hourly count from the target interval. Catch-up can run above that pace.
+    gridPos: { h: 6, w: 12, x: 12, y: 9 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        color: { mode: fixed, fixedColor: blue }
+        custom: &steps
+          lineInterpolation: stepAfter
           lineWidth: 2
-          fillOpacity: 10
+          fillOpacity: 18
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+      overrides: &reference
+        - matcher: { id: byFrameRefID, options: B }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: text } }
+            - { id: custom.lineStyle, value: { fill: dash, dash: [5, 5] } }
+            - { id: custom.fillOpacity, value: 0 }
+    options: &compare
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
       - refId: A
-        expr: monero_height{host="$host"}
+        expr: monero_height{host="$host"} - monero_height{host="$host"} offset 1h
+        legendFormat: blocks
+      - refId: B
+        expr: 3600 / (monero_target{host="$host"} > 0)
+        legendFormat: target
+  - id: 12
+    type: timeseries
+    title: Height
+    gridPos: { h: 7, w: 12, x: 0, y: 15 }
+    fieldConfig: &chainTotal
+      defaults:
+        unit: none
+        decimals: 0
+        color: { mode: fixed, fixedColor: blue }
+        custom: *steps
+    options: &legendBelow
+      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+      tooltip: { mode: multi, sort: desc }
+    targets:
+      - expr: monero_height{host="$host"}
         legendFormat: height
   - id: 13
     type: timeseries
     title: Network hashrate
-    description: Difficulty divided by the target block time, plus the hashrate the chain actually produced over a rolling hour.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 12 }
+    description: Compares the estimate from the target block time with the rate of cumulative work observed by this node over an hour.
+    gridPos: { h: 7, w: 12, x: 12, y: 15 }
     fieldConfig:
       defaults:
         unit: Hs
         min: 0
         decimals: 2
-        custom:
+        custom: &lines
           drawStyle: line
           lineInterpolation: linear
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
       - refId: A
         expr: monero_difficulty{host="$host"} / monero_target{host="$host"}
@@ -349,102 +258,39 @@ panels:
         legendFormat: chain rate (1h)
   - id: 14
     type: timeseries
-    title: Transactions
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 20 }
-    fieldConfig:
-      defaults:
-        unit: short
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    title: Chain transactions
+    gridPos: { h: 7, w: 12, x: 0, y: 22 }
+    fieldConfig: *chainTotal
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: monero_tx_count{host="$host"}
+      - expr: monero_tx_count{host="$host"}
         legendFormat: chain transactions
   - id: 15
     type: timeseries
-    title: TX pool
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 20 }
+    title: Transaction pool
+    gridPos: { h: 7, w: 12, x: 12, y: 22 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: purple }
+        custom: *steps
+    options: *compare
     targets:
-      - refId: A
-        expr: monero_tx_pool_size{host="$host"}
+      - expr: monero_tx_pool_size{host="$host"}
         legendFormat: transactions
-  - id: 16
-    type: timeseries
-    title: Database and dataset
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 28 }
-    fieldConfig:
-      defaults:
-        unit: bytes
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
-    targets:
-      - refId: A
-        expr: monero_database_size{host="$host"}
-        legendFormat: database
-      - refId: B
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
-        legendFormat: dataset used
-      - refId: C
-        expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
-        legendFormat: dataset available
   - id: 17
     type: timeseries
     title: Block weight
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 28 }
+    gridPos: { h: 7, w: 12, x: 0, y: 29 }
     fieldConfig:
       defaults:
-        unit: bytes
+        unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *steps
+      overrides: *reference
+    options: *compare
     targets:
       - refId: A
         expr: monero_block_weight_median{host="$host"}
@@ -452,32 +298,41 @@ panels:
       - refId: B
         expr: monero_block_weight_limit{host="$host"}
         legendFormat: limit
+  - id: 43
+    type: timeseries
+    title: Net chain transactions · rolling 1h
+    description: Change in the local transaction count since one hour earlier, including transactions learned while catching up.
+    gridPos: { h: 7, w: 12, x: 12, y: 29 }
+    fieldConfig:
+      defaults:
+        unit: short
+        color: { mode: fixed, fixedColor: purple }
+        custom: *steps
+    options: *compare
+    targets:
+      - expr: monero_tx_count{host="$host"} - monero_tx_count{host="$host"} offset 1h
+        legendFormat: transactions
   - id: 18
     type: row
-    title: Network
-    collapsed: false
+    title: Network and JSON probe
     gridPos: { h: 1, w: 24, x: 0, y: 36 }
-    panels: []
   - id: 19
     type: timeseries
-    title: Host throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Host network · receive ↑ / transmit ↓
     gridPos: { h: 8, w: 12, x: 0, y: 37 }
     fieldConfig:
       defaults:
         unit: bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: &host
+          - { title: Inspect $host, url: "/d/fleet-views-host?var-host=${host}&${__url_time_range}" }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: B }
+          properties: &outgoing
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+            - { id: custom.transform, value: negative-Y }
+    options: *compare
     targets:
       - refId: A
         expr: 8 * sum(rate(node_network_receive_bytes_total{host="$host",device!~"lo|tailscale0|veth.*|docker.*|br-.*|virbr.*|tap.*|tun.*"}[$__rate_interval]))
@@ -485,148 +340,64 @@ panels:
       - refId: B
         expr: 8 * sum(rate(node_network_transmit_bytes_total{host="$host",device!~"lo|tailscale0|veth.*|docker.*|br-.*|virbr.*|tap.*|tun.*"}[$__rate_interval]))
         legendFormat: tx
-  - id: 20
-    type: timeseries
-    title: Peers
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 37 }
-    fieldConfig:
-      defaults:
-        unit: short
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 15
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
-    targets:
-      - refId: A
-        expr: monero_incoming_connections_count{host="$host"}
-        legendFormat: incoming
-      - refId: B
-        expr: monero_outgoing_connections_count{host="$host"}
-        legendFormat: outgoing
-      - refId: C
-        expr: monero_rpc_connections_count{host="$host"}
-        legendFormat: rpc
-  - id: 21
-    type: timeseries
-    title: Peerlist
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 45 }
-    fieldConfig:
-      defaults:
-        unit: short
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
-    targets:
-      - refId: A
-        expr: monero_grey_peerlist_size{host="$host"}
-        legendFormat: grey
-      - refId: B
-        expr: monero_white_peerlist_size{host="$host"}
-        legendFormat: white
   - id: 22
     type: timeseries
     title: Scrape duration
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 45 }
+    gridPos: { h: 8, w: 12, x: 12, y: 37 }
     fieldConfig:
       defaults:
         unit: s
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *scrapes
+        custom: *lines
+    options: *compare
     targets:
-      - refId: A
-        expr: scrape_duration_seconds{service="monero",host="$host"}
+      - expr: scrape_duration_seconds{service="monero",host="$host"}
         legendFormat: scrape
   - id: 23
     type: row
-    title: Host
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 53 }
-    panels: []
+    title: $host · resources and disk activity
+    gridPos: { h: 1, w: 24, x: 0, y: 45 }
   - id: 24
     type: timeseries
     title: CPU
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 54 }
+    gridPos: { h: 8, w: 12, x: 0, y: 46 }
     fieldConfig:
       defaults:
         unit: percent
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval])))
+      - expr: >-
+          100 * (1 - avg(
+            (rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval]) and node_cpu_seconds_total{host="$host",mode="idle"})
+            / ignoring (mode) (sum without (mode) (rate(node_cpu_seconds_total{host="$host"}[$__rate_interval])) > 0)
+          ))
         legendFormat: host CPU
   - id: 25
     type: timeseries
     title: Memory used (apps)
     description: Excludes reclaimable ZFS ARC.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 54 }
+    gridPos: { h: 8, w: 12, x: 12, y: 46 }
     fieldConfig:
       defaults:
         unit: percent
         min: 0
         max: 100
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: purple }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
+      - expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
         legendFormat: memory
   - id: 26
     type: timeseries
     title: Load per core
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 62 }
+    gridPos: { h: 8, w: 12, x: 0, y: 54 }
     fieldConfig:
       defaults:
         unit: none
@@ -639,46 +410,35 @@ panels:
           fillOpacity: 15
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: node_load5{host="$host"} / scalar(count(node_cpu_seconds_total{host="$host",mode="idle"}))
+      - expr: node_load5{host="$host"} / scalar(count(node_cpu_seconds_total{host="$host",mode="idle"}))
         legendFormat: load
   - id: 27
     type: timeseries
-    title: Disk throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 62 }
+    title: Disk throughput · read ↑ / write ↓
+    gridPos: { h: 8, w: 12, x: 12, y: 54 }
     fieldConfig:
       defaults:
         unit: Bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides: &diskDirection
+        - matcher: { id: byFrameRefID, options: A }
+          properties: *outgoing
+    options: *compare
     targets:
       - refId: A
-        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: written
       - refId: B
-        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: read
   - id: 28
     type: timeseries
-    title: Pressure
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 70 }
+    title: Resource pressure
+    gridPos: { h: 8, w: 12, x: 0, y: 62 }
     fieldConfig:
       defaults:
         unit: percentunit
@@ -690,10 +450,7 @@ panels:
           fillOpacity: 20
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
       - refId: A
         expr: rate(node_pressure_io_waiting_seconds_total{host="$host"}[$__rate_interval])
@@ -709,57 +466,38 @@ panels:
         legendFormat: cpu waiting
   - id: 29
     type: timeseries
-    title: Disk IOPS
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 70 }
+    title: Disk IOPS · read ↑ / write ↓
+    gridPos: { h: 8, w: 12, x: 12, y: 62 }
     fieldConfig:
       defaults:
         unit: iops
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides: *diskDirection
+    options: *compare
     targets:
       - refId: A
-        expr: sum(rate(node_disk_writes_completed_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_writes_completed_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: writes
       - refId: B
-        expr: sum(rate(node_disk_reads_completed_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_reads_completed_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: reads
   - id: 30
     type: row
-    title: Storage
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 78 }
-    panels: []
+    title: ZFS · $dataset
+    gridPos: { h: 1, w: 24, x: 0, y: 70 }
   - id: 31
     type: timeseries
     title: Dataset usage
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 79 }
+    gridPos: { h: 8, w: 12, x: 0, y: 71 }
     fieldConfig:
       defaults:
+        links: *storage
         unit: bytes
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
       - refId: A
         expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
@@ -774,55 +512,32 @@ panels:
     type: timeseries
     title: Dataset growth (per day)
     description: Slope over the last 6h, extrapolated to a day.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 79 }
+    gridPos: { h: 8, w: 12, x: 12, y: 71 }
     fieldConfig:
       defaults:
         unit: bytes
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: deriv(zfs_dataset_used_bytes{host="$host",name="$dataset"}[6h]) * 86400
+      - expr: deriv(zfs_dataset_used_bytes{host="$host",name="$dataset"}[6h]) * 86400
         legendFormat: growth
   - id: 33
     type: stat
-    title: Compression
-    description: Physical used divided by logical used; below 1 means ZFS is compressing the dataset.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 8, x: 0, y: 87 }
+    title: Physical / logical space
+    description: Physical usage as a fraction of logical space, including ZFS compression and overhead.
+    gridPos: { h: 5, w: 8, x: 0, y: 79 }
     fieldConfig:
       defaults:
-        unit: ratio
-        decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        unit: percentunit
+        decimals: 1
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
   - id: 34
     type: stat
     title: Quota
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 8, x: 8, y: 87 }
+    gridPos: { h: 5, w: 8, x: 8, y: 79 }
     fieldConfig:
       defaults:
         unit: bytes
@@ -830,55 +545,32 @@ panels:
           - type: value
             options:
               "0": { text: none, index: 0 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
   - id: 35
     type: stat
     title: Written
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 8, x: 16, y: 87 }
+    gridPos: { h: 5, w: 8, x: 16, y: 79 }
     fieldConfig:
       defaults:
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
   - id: 36
     type: row
-    title: Service
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 92 }
-    panels: []
+    title: Daemon and RPC access
+    gridPos: { h: 1, w: 24, x: 0, y: 84 }
   - id: 37
     type: stat
     title: monero.service
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 93 }
+    gridPos: { h: 4, w: 12, x: 0, y: 85 }
     fieldConfig:
       defaults:
+        links: *host
         unit: none
         mappings:
           - type: value
@@ -886,53 +578,16 @@ panels:
               "1": { text: active, index: 0 }
               "0": { text: inactive, index: 1 }
         thresholds:
-          mode: absolute
           steps:
             - { color: red, value: null }
             - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+    options: *status
     targets:
-      - refId: A
-        instant: true
-        expr: node_systemd_unit_state{host="$host",name="monero.service",state="active"}
-  - id: 38
-    type: stat
-    title: Updates
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 93 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "0": { text: up to date, index: 0 }
-              "1": { text: update available, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: orange, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: monero_update_available{host="$host"}
+      - expr: node_systemd_unit_state{host="$host",name="monero.service",state="active"}
   - id: 39
     type: stat
     title: RPC mode
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 93 }
+    gridPos: { h: 4, w: 12, x: 12, y: 85 }
     fieldConfig:
       defaults:
         unit: none
@@ -941,45 +596,7 @@ panels:
             options:
               "1": { text: restricted, index: 0 }
               "0": { text: full, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: monero_restricted{host="$host"}
-  - id: 40
-    type: stat
-    title: Scrape
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 93 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "1": { text: up, index: 0 }
-              "0": { text: down, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: red, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: up{service="monero"}
+      - expr: monero_restricted{host="$host"}

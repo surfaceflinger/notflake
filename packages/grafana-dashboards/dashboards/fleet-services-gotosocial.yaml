@@ -1,477 +1,386 @@
 title: Fleet / Services / GoToSocial
-uid: fleet-services-gotosocial
-tags: [Fleet, GoToSocial, Prometheus]
-timezone: browser
-refresh: 30s
-time:
-  from: now-6h
-  to: now
-schemaVersion: 39
-graphTooltip: 1
-editable: true
+description: Instance growth, queued federation work, HTTP routes and latency, SQL activity and dataset usage.
+tags: [Fleet, Fleet services, GoToSocial, Prometheus]
 links:
-  - title: Overview
-    url: /d/fleet-views-overview
-    type: link
-    icon: dashboard
-  - title: Host detail
-    url: /d/fleet-views-host
-    type: link
-    icon: dashboard
-  - title: Storage
-    url: /d/fleet-views-storage
-    type: link
-    icon: dashboard
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: "/d/fleet-views-host?var-host=${host}", keepTime: true }
+  - { title: Storage, type: link, url: /d/fleet-views-storage, keepTime: true }
+  - { title: Caddy, type: link, url: /d/fleet-services-caddy, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
 templating:
   list:
-    - name: host
-      label: Host
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(up{service="gotosocial"}, host)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
-    - name: dataset
-      label: Dataset
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(zfs_dataset_used_bytes{host="$host",name=~".*/gotosocial"}, name)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
+    - { name: host, label: Host, query: "label_values(up{service=\"gotosocial\"}, host)" }
+    - { name: dataset, label: Dataset, query: "label_values(zfs_dataset_used_bytes{host=\"$host\",name=~\".*/gotosocial\"}, name)" }
 panels:
   - id: 1
     type: stat
     title: Users
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 0, y: 0 }
+    gridPos: { h: 4, w: 4, x: 0, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
+        thresholds: &blueValue
           steps:
             - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &stat
       colorMode: value
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: gotosocial_instance_total_users{host="$host"}
+      - expr: gotosocial_instance_total_users{host="$host"}
   - id: 2
     type: stat
     title: Statuses
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 4, y: 0 }
+    gridPos: { h: 4, w: 4, x: 4, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: gotosocial_instance_total_statuses{host="$host"}
+      - expr: gotosocial_instance_total_statuses{host="$host"}
   - id: 3
     type: stat
     title: Federating instances
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 8, y: 0 }
+    gridPos: { h: 4, w: 4, x: 8, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: gotosocial_instance_total_federating_instances{host="$host"}
+      - expr: gotosocial_instance_total_federating_instances{host="$host"}
   - id: 4
     type: stat
     title: Requests
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 12, y: 0 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 4, x: 12, y: 0 }
     fieldConfig:
       defaults:
         unit: reqps
         decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+        thresholds: *blueValue
+    options: &trend
       colorMode: value
-      graphMode: none
+      graphMode: area
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: sum(rate(http_server_requests_total{host="$host"}[$__rate_interval]))
+      - range: true
+        expr: sum(rate(http_server_requests_total{job="gotosocial",host="$host"}[$__rate_interval]))
   - id: 5
     type: stat
     title: Active requests
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 16, y: 0 }
+    gridPos: { h: 4, w: 4, x: 16, y: 0 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: sum(http_server_requests_active{host="$host"})
+      - expr: sum(http_server_requests_active{job="gotosocial",host="$host"})
   - id: 6
     type: stat
     title: Queued tasks
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 20, y: 0 }
+    gridPos: { h: 4, w: 4, x: 20, y: 0 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
             - { color: orange, value: 100 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: sum({__name__=~"gotosocial_workers_.*_queue",host="$host"})
+      - expr: sum({__name__=~"gotosocial_workers_.*_queue",host="$host"})
   - id: 7
     type: stat
     title: Process RSS
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 6 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 0, y: 4 }
     fieldConfig:
       defaults:
         unit: bytes
         thresholds:
-          mode: absolute
           steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+            - { color: purple, value: null }
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: process_resident_memory_bytes{job="gotosocial",host="$host"}
   - id: 8
     type: stat
     title: Process CPU
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 6 }
+    description: 100% represents one logical CPU.
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 5, y: 4 }
     fieldConfig:
       defaults:
         unit: percent
         decimals: 1
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: rate(process_cpu_seconds_total{job="gotosocial",host="$host"}[$__rate_interval]) * 100
   - id: 9
     type: stat
     title: Goroutines
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 6 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 10, y: 4 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: go_goroutines{job="gotosocial",host="$host"}
   - id: 10
     type: stat
     title: Dataset free
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 6 }
+    gridPos: { h: 4, w: 5, x: 15, y: 4 }
     fieldConfig:
       defaults:
+        links: &storage
+          - { title: Inspect pools and datasets, url: "/d/fleet-views-storage?${__url_time_range}" }
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
+        thresholds: *blueValue
+    options: *stat
+    targets:
+      - expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
+  - id: 41
+    type: stat
+    title: Scrape
+    gridPos: { h: 4, w: 4, x: 20, y: 4 }
+    fieldConfig:
+      defaults:
+        links:
+          - { title: Inspect scrapes, url: "/d/fleet-services-observability?${__url_time_range}" }
+        mappings:
+          - type: value
+            options:
+              "1": { text: Up, color: green, index: 0 }
+              "0": { text: Down, color: red, index: 1 }
+    options: &status
+      colorMode: background
       graphMode: none
       textMode: value
     targets:
+      - expr: up{service="gotosocial",host="$host"}
+  - id: 42
+    type: stat
+    title: Instance totals · net change in 24h
+    description: Differences in reported totals since yesterday. Deletions and federation changes can make these values negative.
+    gridPos: { h: 7, w: 9, x: 0, y: 8 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        color: { mode: fixed, fixedColor: purple }
+    options:
+      orientation: vertical
+      colorMode: value
+      graphMode: none
+      textMode: value_and_name
+    targets:
       - refId: A
-        instant: true
-        expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
+        expr: gotosocial_instance_total_users{host="$host"} - gotosocial_instance_total_users{host="$host"} offset 24h
+        legendFormat: Users
+      - refId: B
+        expr: gotosocial_instance_total_statuses{host="$host"} - gotosocial_instance_total_statuses{host="$host"} offset 24h
+        legendFormat: Statuses
+      - refId: C
+        expr: gotosocial_instance_total_federating_instances{host="$host"} - gotosocial_instance_total_federating_instances{host="$host"} offset 24h
+        legendFormat: Instances
+  - id: 43
+    type: bargauge
+    title: Busiest HTTP routes
+    description: Request rates by route template. Select a bar to compare with Caddy traffic in the same time range.
+    gridPos: { h: 7, w: 15, x: 9, y: 8 }
+    fieldConfig:
+      defaults:
+        links: &caddy
+          - { title: Inspect Caddy traffic, url: "/d/fleet-services-caddy?${__url_time_range}" }
+        unit: reqps
+        min: 0
+        color: { mode: fixed, fixedColor: blue }
+    options:
+      orientation: horizontal
+      displayMode: basic
+      valueMode: text
+    targets:
+      - expr: topk(6, sum by (http_route) (rate(http_server_requests_total{job="gotosocial",host="$host",http_route!=""}[$__rate_interval])))
+        legendFormat: "{{http_route}}"
   - id: 11
     type: row
-    title: Workers
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 11 }
-    panels: []
+    title: Workers · concurrency and backlog
+    gridPos: { h: 1, w: 24, x: 0, y: 15 }
   - id: 12
     type: timeseries
     title: Worker counts
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 12 }
-    fieldConfig:
+    gridPos: { h: 8, w: 12, x: 0, y: 16 }
+    fieldConfig: &workers
       defaults:
         unit: short
         min: 0
+        color: { mode: palette-classic-by-name }
         custom:
           drawStyle: line
-          lineInterpolation: linear
+          lineInterpolation: stepAfter
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+    options: &compare
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: sum by (worker) (label_replace({__name__=~"gotosocial_workers_.*_count",host="$host"}, "worker", "$1", "__name__", "gotosocial_workers_(.*)_count"))
+      - expr: sum by (worker) (label_replace({__name__=~"gotosocial_workers_.*_count",host="$host"}, "worker", "$1", "__name__", "gotosocial_workers_(.*)_count"))
         legendFormat: "{{worker}}"
   - id: 13
     type: timeseries
     title: Worker queues
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 12 }
-    fieldConfig:
-      defaults:
-        unit: short
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    gridPos: { h: 8, w: 12, x: 12, y: 16 }
+    fieldConfig: *workers
+    options: *compare
     targets:
-      - refId: A
-        expr: sum by (worker) (label_replace({__name__=~"gotosocial_workers_.*_queue",host="$host"}, "worker", "$1", "__name__", "gotosocial_workers_(.*)_queue"))
+      - expr: sum by (worker) (label_replace({__name__=~"gotosocial_workers_.*_queue",host="$host"}, "worker", "$1", "__name__", "gotosocial_workers_(.*)_queue"))
         legendFormat: "{{worker}}"
   - id: 14
     type: row
-    title: HTTP
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 20 }
-    panels: []
+    title: HTTP · client API, federation and media
+    gridPos: { h: 1, w: 24, x: 0, y: 24 }
   - id: 15
     type: timeseries
     title: Requests by status
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 21 }
+    gridPos: { h: 8, w: 12, x: 0, y: 25 }
     fieldConfig:
       defaults:
+        links: *caddy
         unit: reqps
         min: 0
         custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
+          lineInterpolation: linear
+          lineWidth: 1
+          fillOpacity: 55
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+          stacking: { mode: normal, group: A }
+      overrides:
+        - matcher: { id: byRegexp, options: "^2..$" }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: green } }
+        - matcher: { id: byRegexp, options: "^3..$" }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: blue } }
+        - matcher: { id: byRegexp, options: "^4..$" }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: orange } }
+        - matcher: { id: byRegexp, options: "^5..$" }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: red } }
+    options: *compare
     targets:
-      - refId: A
-        expr: sum by (http_status_code) (rate(http_server_requests_total{host="$host"}[$__rate_interval]))
+      - expr: sum by (http_status_code) (rate(http_server_requests_total{job="gotosocial",host="$host"}[$__rate_interval]))
         legendFormat: "{{http_status_code}}"
   - id: 16
     type: timeseries
-    title: Requests by group
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 21 }
+    title: Selected route groups
+    gridPos: { h: 8, w: 12, x: 12, y: 25 }
     fieldConfig:
       defaults:
         unit: reqps
         min: 0
-        custom:
+        custom: &lines
           drawStyle: line
-          lineInterpolation: smooth
+          lineInterpolation: linear
           lineWidth: 2
           fillOpacity: 20
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *compare
     targets:
       - refId: A
-        expr: sum(rate(http_server_requests_total{host="$host",http_route=~"/api/.+"}[$__rate_interval]))
-        legendFormat: client api
+        expr: sum(rate(http_server_requests_total{job="gotosocial",host="$host",http_route=~"/api/.+"}[$__rate_interval]))
+        legendFormat: client API
       - refId: B
-        expr: sum(rate(http_server_requests_total{host="$host",http_route=~"/(.well-known|users).+"}[$__rate_interval]))
+        expr: sum(rate(http_server_requests_total{job="gotosocial",host="$host",http_route=~"/([.]well-known|users)/.+"}[$__rate_interval]))
         legendFormat: federation
       - refId: C
-        expr: sum(rate(http_server_requests_total{host="$host",http_route=~"/fileserver/.+"}[$__rate_interval]))
+        expr: sum(rate(http_server_requests_total{job="gotosocial",host="$host",http_route=~"/fileserver/.+"}[$__rate_interval]))
         legendFormat: fileserver
   - id: 17
     type: timeseries
-    title: Latency
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 29 }
+    title: Request latency · p95 and p99
+    gridPos: { h: 8, w: 12, x: 0, y: 33 }
     fieldConfig:
       defaults:
         unit: ms
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *caddy
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byName, options: p99 }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: orange } }
+    options: *compare
     targets:
       - refId: A
-        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_duration_milliseconds_bucket{host="$host"}[$__rate_interval])))
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_duration_milliseconds_bucket{job="gotosocial",host="$host"}[$__rate_interval])))
         legendFormat: p95
       - refId: B
-        expr: histogram_quantile(0.99, sum by (le) (rate(http_server_duration_milliseconds_bucket{host="$host"}[$__rate_interval])))
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_server_duration_milliseconds_bucket{job="gotosocial",host="$host"}[$__rate_interval])))
         legendFormat: p99
   - id: 18
     type: timeseries
-    title: Response size
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 29 }
+    title: Mean request and response size
+    gridPos: { h: 8, w: 12, x: 12, y: 33 }
     fieldConfig:
       defaults:
         unit: bytes
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: A }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+    options: &legendBelow
       legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
       tooltip: { mode: multi, sort: desc }
     targets:
       - refId: A
-        expr: sum(rate(http_server_response_size_bytes_sum{host="$host"}[$__rate_interval])) / sum(rate(http_server_response_size_bytes_count{host="$host"}[$__rate_interval]))
+        expr: sum(rate(http_server_response_size_bytes_sum{job="gotosocial",host="$host"}[$__rate_interval])) / sum(rate(http_server_response_size_bytes_count{job="gotosocial",host="$host"}[$__rate_interval]))
         legendFormat: average response
       - refId: B
-        expr: sum(rate(http_server_request_size_bytes_sum{host="$host"}[$__rate_interval])) / sum(rate(http_server_request_size_bytes_count{host="$host"}[$__rate_interval]))
+        expr: sum(rate(http_server_request_size_bytes_sum{job="gotosocial",host="$host"}[$__rate_interval])) / sum(rate(http_server_request_size_bytes_count{job="gotosocial",host="$host"}[$__rate_interval]))
         legendFormat: average request
   - id: 19
     type: row
-    title: Runtime
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 37 }
-    panels: []
+    title: Go runtime and SQL
+    gridPos: { h: 1, w: 24, x: 0, y: 41 }
   - id: 20
     type: timeseries
     title: Memory
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 38 }
+    gridPos: { h: 7, w: 12, x: 0, y: 42 }
     fieldConfig:
       defaults:
         unit: bytes
         min: 0
-        custom:
+        custom: &smoothLines
           drawStyle: line
           lineInterpolation: smooth
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
       - refId: A
         expr: go_memstats_heap_inuse_bytes{job="gotosocial",host="$host"}
@@ -488,23 +397,13 @@ panels:
   - id: 21
     type: timeseries
     title: Heap objects
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 38 }
+    gridPos: { h: 7, w: 12, x: 12, y: 42 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *smoothLines
+    options: *legendBelow
     targets:
       - refId: A
         expr: go_memstats_heap_objects{job="gotosocial",host="$host"}
@@ -515,71 +414,45 @@ panels:
   - id: 22
     type: timeseries
     title: Allocation rate
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 46 }
+    gridPos: { h: 6, w: 12, x: 0, y: 49 }
     fieldConfig:
       defaults:
         unit: Bps
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *smoothLines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: rate(go_memstats_alloc_bytes_total{job="gotosocial",host="$host"}[$__rate_interval])
+      - expr: rate(go_memstats_alloc_bytes_total{job="gotosocial",host="$host"}[$__rate_interval])
         legendFormat: allocated
   - id: 23
     type: timeseries
     title: GC pause
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 46 }
+    gridPos: { h: 6, w: 12, x: 12, y: 49 }
     fieldConfig:
       defaults:
         unit: s
         min: 0
-        custom:
+        custom: &linearLines
           drawStyle: line
           lineInterpolation: linear
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: rate(go_gc_duration_seconds_sum{job="gotosocial",host="$host"}[$__rate_interval]) / rate(go_gc_duration_seconds_count{job="gotosocial",host="$host"}[$__rate_interval])
+      - expr: rate(go_gc_duration_seconds_sum{job="gotosocial",host="$host"}[$__rate_interval]) / rate(go_gc_duration_seconds_count{job="gotosocial",host="$host"}[$__rate_interval])
         legendFormat: average pause
   - id: 24
     type: timeseries
     title: SQL pool
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 54 }
+    gridPos: { h: 7, w: 12, x: 0, y: 55 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *linearLines
+    options: *legendBelow
     targets:
       - refId: A
         expr: go_sql_connections_open{job="gotosocial",host="$host"}
@@ -595,164 +468,129 @@ panels:
         legendFormat: max open
   - id: 25
     type: timeseries
-    title: Query timing
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 54 }
+    title: SQL · duration and query rate
+    gridPos: { h: 7, w: 12, x: 12, y: 55 }
     fieldConfig:
       defaults:
         unit: ms
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: orange }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: B }
+          properties:
+            - { id: unit, value: ops }
+            - { id: custom.axisPlacement, value: right }
+            - { id: color, value: { mode: fixed, fixedColor: blue } }
+    options: *legendBelow
     targets:
       - refId: A
         expr: sum(rate(go_sql_query_timing_milliseconds_sum{job="gotosocial",host="$host"}[$__rate_interval])) / sum(rate(go_sql_query_timing_milliseconds_count{job="gotosocial",host="$host"}[$__rate_interval]))
         legendFormat: average query
+      - refId: B
+        expr: sum(rate(go_sql_query_timing_milliseconds_count{job="gotosocial",host="$host"}[$__rate_interval]))
+        legendFormat: queries
   - id: 26
     type: row
-    title: Host
-    collapsed: false
+    title: $host · resources and throughput
     gridPos: { h: 1, w: 24, x: 0, y: 62 }
-    panels: []
   - id: 27
     type: timeseries
     title: Host CPU
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 63 }
     fieldConfig:
       defaults:
+        links: &host
+          - { title: Inspect $host, url: "/d/fleet-views-host?var-host=${host}&${__url_time_range}" }
         unit: percent
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval])))
+      - expr: >-
+          100 * (1 - avg(
+            (rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval]) and node_cpu_seconds_total{host="$host",mode="idle"})
+            / ignoring (mode) (sum without (mode) (rate(node_cpu_seconds_total{host="$host"}[$__rate_interval])) > 0)
+          ))
         legendFormat: host CPU
   - id: 28
     type: timeseries
     title: Host memory used (apps)
     description: Excludes reclaimable ZFS ARC.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 63 }
     fieldConfig:
       defaults:
+        links: *host
         unit: percent
         min: 0
         max: 100
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: purple }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
+      - expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
         legendFormat: memory
   - id: 29
     type: timeseries
-    title: Process network
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: HTTP throughput
+    description: GoToSocial requests above zero and responses below. The tooltip shows the measured rate in each direction.
     gridPos: { h: 8, w: 12, x: 0, y: 71 }
     fieldConfig:
       defaults:
         unit: bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *caddy
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: B }
+          properties: &outgoing
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+            - { id: custom.transform, value: negative-Y }
+    options: *compare
     targets:
       - refId: A
-        expr: 8 * rate(process_network_receive_bytes_total{job="gotosocial",host="$host"}[$__rate_interval])
-        legendFormat: rx
+        expr: 8 * sum(rate(http_server_request_size_bytes_sum{job="gotosocial",host="$host"}[$__rate_interval]))
+        legendFormat: requests
       - refId: B
-        expr: 8 * rate(process_network_transmit_bytes_total{job="gotosocial",host="$host"}[$__rate_interval])
-        legendFormat: tx
+        expr: 8 * sum(rate(http_server_response_size_bytes_sum{job="gotosocial",host="$host"}[$__rate_interval]))
+        legendFormat: responses
   - id: 30
     type: timeseries
-    title: Disk throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Disk throughput · read ↑ / write ↓
     gridPos: { h: 8, w: 12, x: 12, y: 71 }
     fieldConfig:
       defaults:
         unit: Bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: A }
+          properties: *outgoing
+    options: *compare
     targets:
       - refId: A
-        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: written
       - refId: B
-        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: read
   - id: 31
     type: row
-    title: Storage
-    collapsed: false
+    title: ZFS · $dataset
     gridPos: { h: 1, w: 24, x: 0, y: 79 }
-    panels: []
   - id: 32
     type: timeseries
     title: Dataset usage
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 80 }
     fieldConfig:
       defaults:
+        links: *storage
         unit: bytes
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *linearLines
+    options: *legendBelow
     targets:
       - refId: A
         expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
@@ -764,54 +602,31 @@ panels:
     type: timeseries
     title: Dataset growth (per day)
     description: Slope of the dataset's own data over the last 6h, extrapolated to a day.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 80 }
     fieldConfig:
       defaults:
         unit: bytes
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *linearLines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: deriv(zfs_dataset_referenced_bytes{host="$host",name="$dataset"}[6h]) * 86400
+      - expr: deriv(zfs_dataset_referenced_bytes{host="$host",name="$dataset"}[6h]) * 86400
         legendFormat: growth
   - id: 34
     type: stat
-    title: Compression
-    description: Physical used divided by logical used; below 1 means ZFS is compressing the dataset.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Physical / logical space
+    description: Physical usage as a fraction of logical space, including ZFS compression and overhead.
     gridPos: { h: 5, w: 8, x: 0, y: 88 }
     fieldConfig:
       defaults:
-        unit: ratio
-        decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        unit: percentunit
+        decimals: 1
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
   - id: 35
     type: stat
     title: Quota
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 8, y: 88 }
     fieldConfig:
       defaults:
@@ -820,55 +635,32 @@ panels:
           - type: value
             options:
               "0": { text: none, index: 0 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
   - id: 36
     type: stat
     title: Written
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 16, y: 88 }
     fieldConfig:
       defaults:
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
   - id: 37
     type: row
-    title: Service
-    collapsed: false
+    title: Service and process
     gridPos: { h: 1, w: 24, x: 0, y: 93 }
-    panels: []
   - id: 38
     type: stat
     title: gotosocial.service
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 94 }
+    gridPos: { h: 5, w: 8, x: 0, y: 94 }
     fieldConfig:
       defaults:
+        links: *host
         unit: none
         mappings:
           - type: value
@@ -876,90 +668,32 @@ panels:
               "1": { text: active, index: 0 }
               "0": { text: inactive, index: 1 }
         thresholds:
-          mode: absolute
           steps:
             - { color: red, value: null }
             - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+    options: *status
     targets:
-      - refId: A
-        instant: true
-        expr: node_systemd_unit_state{host="$host",name="gotosocial.service",state="active"}
+      - expr: node_systemd_unit_state{host="$host",name="gotosocial.service",state="active"}
   - id: 39
     type: stat
     title: Uptime
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 94 }
+    gridPos: { h: 5, w: 8, x: 8, y: 94 }
     fieldConfig:
       defaults:
         unit: dtdurations
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: time() - process_start_time_seconds{job="gotosocial",host="$host"}
+      - expr: time() - process_start_time_seconds{job="gotosocial",host="$host"}
   - id: 40
     type: stat
     title: Open FDs
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 94 }
+    gridPos: { h: 5, w: 8, x: 16, y: 94 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: process_open_fds{job="gotosocial",host="$host"}
-  - id: 41
-    type: stat
-    title: Scrape
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 94 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "1": { text: up, index: 0 }
-              "0": { text: down, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: red, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: up{service="gotosocial"}
+      - expr: process_open_fds{job="gotosocial",host="$host"}

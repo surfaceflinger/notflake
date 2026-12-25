@@ -1,120 +1,73 @@
 title: Fleet / Views / Storage
-uid: fleet-storage
+description: ZFS pool health, daily changes in dataset space and SMART readings from the hosts with drive telemetry.
 tags: [Fleet, Storage, ZFS, SMART]
-timezone: browser
 refresh: 1m
-time:
-  from: now-6h
-  to: now
-schemaVersion: 39
-graphTooltip: 1
-editable: true
 links:
-  - title: Overview
-    url: /d/fleet-views-overview
-    type: link
-    icon: dashboard
-  - title: Host detail
-    url: /d/fleet-views-host
-    type: link
-    icon: dashboard
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: /d/fleet-views-host, keepTime: true }
+  - { title: Scrapes, type: link, url: /d/fleet-services-observability, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
 panels:
   - id: 1
     type: stat
-    title: Pools
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 0, y: 0 }
+    title: Reporting pools
+    gridPos: { h: 6, w: 3, x: 0, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
+        thresholds: &blueValue
           steps:
             - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &stat
       colorMode: value
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: count(zfs_pool_health)
+      - expr: count(zfs_pool_health)
   - id: 2
     type: stat
     title: Pools not online
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 4, y: 0 }
+    gridPos: { h: 6, w: 3, x: 3, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
+        thresholds: &positiveRed
           steps:
             - { color: green, value: null }
             - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &status
       colorMode: background
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: count(zfs_pool_health != 0) or vector(0)
+      - expr: sum(zfs_pool_health != bool 0)
   - id: 3
     type: stat
     title: Read-only pools
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 8, y: 0 }
+    gridPos: { h: 6, w: 3, x: 6, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+        thresholds: *positiveRed
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(zfs_pool_readonly == 1) or vector(0)
+      - expr: sum(zfs_pool_readonly)
   - id: 4
     type: stat
-    title: Exporter errors
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 12, y: 0 }
+    title: Collector errors
+    description: ZFS collectors reporting an error in the last scrape. Check exporter scrapes separately for unreachable hosts.
+    gridPos: { h: 6, w: 3, x: 9, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+        thresholds: *positiveRed
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(zfs_scrape_collector_success == 0) or vector(0)
+      - expr: sum(zfs_scrape_collector_success == bool 0)
   - id: 5
     type: gauge
     title: Fleet pool usage
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 16, y: 0 }
+    gridPos: { h: 6, w: 3, x: 12, y: 0 }
     fieldConfig:
       defaults:
         unit: percent
@@ -122,53 +75,55 @@ panels:
         max: 100
         decimals: 1
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
             - { color: orange, value: 80 }
             - { color: red, value: 90 }
-      overrides: []
     options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
       showThresholdMarkers: true
       showThresholdLabels: false
     targets:
-      - refId: A
-        instant: true
-        expr: 100 * sum(zfs_pool_allocated_bytes) / sum(zfs_pool_size_bytes)
+      - expr: 100 * sum(zfs_pool_allocated_bytes) / sum(zfs_pool_size_bytes)
   - id: 6
     type: stat
-    title: Leaked
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 20, y: 0 }
+    title: Leaked space
+    gridPos: { h: 6, w: 3, x: 15, y: 0 }
     fieldConfig:
       defaults:
         unit: bytes
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
             - { color: orange, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: sum(zfs_pool_leaked_bytes)
+      - expr: sum(zfs_pool_leaked_bytes)
+  - id: 26
+    type: stat
+    title: Exporter scrapes
+    gridPos: { h: 6, w: 6, x: 18, y: 0 }
+    fieldConfig:
+      defaults:
+        links:
+          - { title: Inspect scrapes, url: "/d/fleet-services-observability?${__url_time_range}" }
+        mappings:
+          - type: value
+            options:
+              "1": { text: up, color: green }
+              "0": { text: down, color: red }
+    options:
+      graphMode: none
+      textMode: value_and_name
+    targets:
+      - expr: up{job=~"zfs|smartctl"}
+        legendFormat: "{{host}} {{job}}"
   - id: 7
     type: row
-    title: Pools
-    collapsed: false
+    title: ZFS pools · space and health
     gridPos: { h: 1, w: 24, x: 0, y: 6 }
-    panels: []
   - id: 8
     type: bargauge
-    title: Usage
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Allocated space
     gridPos: { h: 8, w: 12, x: 0, y: 7 }
     fieldConfig:
       defaults:
@@ -177,64 +132,50 @@ panels:
         max: 100
         decimals: 1
         thresholds:
-          mode: absolute
           steps:
             - { color: green, value: null }
             - { color: orange, value: 80 }
             - { color: red, value: 90 }
-        links:
-          - title: "Open ${__field.labels.host}"
-            url: /d/fleet-views-host?var-host=${__field.labels.host}
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+        links: &host
+          - title: Inspect ${__field.labels.host}
+            url: /d/fleet-views-host?var-host=${__field.labels.host}&${__url_time_range}
+    options: &rankedValues
       orientation: horizontal
       displayMode: basic
       showUnfilled: true
       valueMode: color
     targets:
-      - refId: A
-        instant: true
-        expr: 100 * zfs_pool_allocated_bytes / zfs_pool_size_bytes
+      - expr: 100 * zfs_pool_allocated_bytes / zfs_pool_size_bytes
         legendFormat: "{{host}} {{pool}}"
   - id: 9
     type: bargauge
-    title: Fragmentation
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Free space fragmentation
     gridPos: { h: 8, w: 12, x: 12, y: 7 }
     fieldConfig:
       defaults:
+        links: *host
         unit: percentunit
         min: 0
         max: 1
         decimals: 0
         thresholds:
-          mode: absolute
           steps:
-            - { color: green, value: null }
+            - { color: purple, value: null }
             - { color: orange, value: 0.5 }
             - { color: red, value: 0.8 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      orientation: horizontal
-      displayMode: basic
-      showUnfilled: true
-      valueMode: color
+    options: *rankedValues
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_pool_fragmentation_ratio
+      - expr: zfs_pool_fragmentation_ratio
         legendFormat: "{{host}} {{pool}}"
   - id: 10
     type: timeseries
-    title: Allocated
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Allocated by pool
     gridPos: { h: 8, w: 12, x: 0, y: 15 }
-    fieldConfig:
+    fieldConfig: &poolBytes
       defaults:
+        links: *host
         unit: bytes
-        min: 0
+        color: { mode: palette-classic-by-name }
         custom:
           drawStyle: line
           lineInterpolation: linear
@@ -242,64 +183,43 @@ panels:
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+    options: &compare
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: zfs_pool_allocated_bytes
-        legendFormat: "{{pool}}"
+      - expr: zfs_pool_allocated_bytes
+        legendFormat: "{{host}} · {{pool}}"
   - id: 11
     type: timeseries
-    title: Free
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Free by pool
     gridPos: { h: 8, w: 12, x: 12, y: 15 }
-    fieldConfig:
-      defaults:
-        unit: bytes
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
+    fieldConfig: *poolBytes
     options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, min] }
+      tooltip: { mode: multi, sort: asc }
     targets:
-      - refId: A
-        expr: zfs_pool_free_bytes
-        legendFormat: "{{pool}}"
+      - expr: zfs_pool_free_bytes
+        legendFormat: "{{host}} · {{pool}}"
   - id: 12
     type: table
-    title: Pools
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Pool inventory
     gridPos: { h: 9, w: 24, x: 0, y: 23 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
+        thresholds: &greenValue
           steps:
             - { color: green, value: null }
       overrides:
-        - matcher: { id: byName, options: size }
+        - &hostColumn
+          matcher: { id: byName, options: host }
           properties:
-            - id: unit
-              value: bytes
-        - matcher: { id: byName, options: free }
-          properties:
-            - id: unit
-              value: bytes
-        - matcher: { id: byName, options: allocated }
-          properties:
-            - id: unit
-              value: bytes
-        - matcher: { id: byName, options: leaked }
+            - { id: custom.filterable, value: true }
+            - id: links
+              value:
+                - title: Inspect ${__value.raw}
+                  url: /d/fleet-views-host?var-host=${__value.raw}&${__url_time_range}
+        - matcher: { id: byRegexp, options: "^(size|free|allocated|leaked)$" }
           properties:
             - id: unit
               value: bytes
@@ -307,31 +227,34 @@ panels:
           properties:
             - id: unit
               value: percentunit
+            - { id: min, value: 0 }
+            - { id: max, value: 1 }
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+            - { id: custom.cellOptions, value: { type: gauge, mode: basic } }
         - matcher: { id: byName, options: dedup }
           properties:
             - id: unit
-              value: ratio
+              value: "suffix:×"
         - matcher: { id: byName, options: health }
           properties:
+            - { id: custom.cellOptions, value: { type: color-background, mode: basic } }
             - id: mappings
               value:
                 - type: value
                   options:
-                    "0": { text: ONLINE, index: 0 }
-                    "1": { text: DEGRADED, index: 1 }
-                    "2": { text: FAULTED, index: 2 }
-                    "3": { text: OFFLINE, index: 3 }
-                    "4": { text: UNAVAIL, index: 4 }
-                    "5": { text: REMOVED, index: 5 }
-    options:
-      showHeader: true
-      cellHeight: sm
+                    "0": { text: Online, color: green, index: 0 }
+                    "1": { text: Degraded, color: orange, index: 1 }
+                    "2": { text: Faulted, color: red, index: 2 }
+                    "3": { text: Offline, color: red, index: 3 }
+                    "4": { text: Unavailable, color: red, index: 4 }
+                    "5": { text: Removed, color: red, index: 5 }
+                    "6": { text: Suspended, color: red, index: 6 }
+                - &missingHealth
+                  type: special
+                  options: { match: "null+nan", result: { text: No data, color: gray } }
     transformations:
-      - id: organize
-        options:
-          excludeByName:
-            Time: true
-            __name__: true
+      - id: filterFieldsByName
+        options: { exclude: { names: [Time, __name__] } }
       - id: merge
         options: {}
       - id: organize
@@ -356,80 +279,56 @@ panels:
             - { field: pool, desc: false }
     targets:
       - refId: A
-        instant: true
-        format: table
         expr: zfs_pool_size_bytes
       - refId: B
-        instant: true
-        format: table
         expr: zfs_pool_free_bytes
       - refId: C
-        instant: true
-        format: table
         expr: zfs_pool_allocated_bytes
       - refId: D
-        instant: true
-        format: table
         expr: zfs_pool_fragmentation_ratio
       - refId: E
-        instant: true
-        format: table
-        expr: zfs_pool_deduplication_ratio
+        expr: 1 / ((zfs_pool_deduplication_ratio > 0) < +Inf)
       - refId: F
-        instant: true
-        format: table
         expr: zfs_pool_health
       - refId: G
-        instant: true
-        format: table
         expr: zfs_pool_leaked_bytes
   - id: 13
     type: row
-    title: Datasets
-    collapsed: false
+    title: Datasets · size and daily growth
     gridPos: { h: 1, w: 24, x: 0, y: 32 }
-    panels: []
   - id: 14
     type: bargauge
-    title: Biggest datasets
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 9, w: 12, x: 0, y: 33 }
+    title: Largest filesystems
+    description: ZFS used space includes children and snapshots. A parent and its children can appear together.
+    gridPos: { h: 10, w: 12, x: 0, y: 33 }
     fieldConfig:
       defaults:
         unit: bytes
         min: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+    options: &ranking
       orientation: horizontal
       displayMode: basic
       showUnfilled: true
-      valueMode: value
+      valueMode: text
     targets:
-      - refId: A
-        instant: true
-        expr: topk(12, zfs_dataset_used_bytes{type="filesystem"})
-        legendFormat: "{{name}}"
+      - expr: topk(12, zfs_dataset_used_bytes{type="filesystem"})
+        legendFormat: "{{host}} · {{name}}"
   - id: 15
     type: table
-    title: Datasets
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 9, w: 12, x: 12, y: 33 }
+    title: Dataset inventory · top 25 by size
+    gridPos: { h: 10, w: 12, x: 12, y: 33 }
     fieldConfig:
       defaults:
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-      overrides: []
-    options:
-      showHeader: true
-      cellHeight: sm
+        thresholds: *greenValue
+      overrides:
+        - *hostColumn
+        - matcher: { id: byName, options: dataset }
+          properties:
+            - { id: custom.filterable, value: true }
+            - { id: custom.minWidth, value: 180 }
     transformations:
       - id: organize
         options:
@@ -448,143 +347,125 @@ panels:
           sort:
             - { field: used, desc: true }
     targets:
-      - refId: A
-        instant: true
-        format: table
-        expr: topk(25, zfs_dataset_used_bytes{type="filesystem"})
+      - expr: topk(25, zfs_dataset_used_bytes{type="filesystem"})
+  - id: 27
+    type: bargauge
+    title: Fastest growing filesystems · 24h
+    description: Largest positive changes in ZFS used space, including snapshots and descendants. Both endpoints must be present.
+    gridPos: { h: 9, w: 12, x: 0, y: 43 }
+    fieldConfig:
+      defaults:
+        unit: bytes
+        min: 0
+        links: *host
+        color: { mode: fixed, fixedColor: purple }
+    options: *ranking
+    targets:
+      - expr: topk(10, (zfs_dataset_used_bytes{type="filesystem"} - zfs_dataset_used_bytes{type="filesystem"} offset 24h) > 0)
+        legendFormat: "{{host}} · {{name}}"
+  - id: 28
+    type: timeseries
+    title: Net allocation by pool · rolling 24h
+    description: Each point compares allocated space with a day earlier. Values below zero mean space was released.
+    gridPos: { h: 9, w: 12, x: 12, y: 43 }
+    fieldConfig: *poolBytes
+    options: *compare
+    targets:
+      - expr: zfs_pool_allocated_bytes - zfs_pool_allocated_bytes offset 24h
+        legendFormat: "{{host}} · {{pool}}"
   - id: 16
     type: row
-    title: SMART
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 42 }
-    panels: []
+    title: SMART · drive health and wear
+    gridPos: { h: 1, w: 24, x: 0, y: 52 }
   - id: 17
     type: stat
     title: Drives
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 43 }
+    gridPos: { h: 4, w: 6, x: 0, y: 53 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(smartctl_device_smart_status)
+      - expr: count(smartctl_device_smart_status)
   - id: 18
     type: stat
     title: Failing
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 43 }
+    gridPos: { h: 4, w: 6, x: 6, y: 53 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: red, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+        thresholds: *positiveRed
+    options: *status
     targets:
-      - refId: A
-        instant: true
-        expr: count(smartctl_device_smart_status != 1) or vector(0)
+      - expr: sum(smartctl_device_smart_status != bool 1)
   - id: 19
     type: stat
-    title: Drives with smartctl notes
+    title: Nonzero smartctl exit status
     description: smartctl exit status is a bitmask; 64 means the drive error log is not empty.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 43 }
+    gridPos: { h: 4, w: 6, x: 12, y: 53 }
     fieldConfig:
       defaults:
         unit: none
         thresholds:
-          mode: absolute
           steps:
             - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+            - { color: orange, value: 1 }
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: count(smartctl_device_smartctl_exit_status != 0) or vector(0)
+      - expr: sum(smartctl_device_smartctl_exit_status != bool 0)
   - id: 20
     type: stat
     title: Hottest drive
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 43 }
+    gridPos: { h: 4, w: 6, x: 18, y: 53 }
     fieldConfig:
       defaults:
         unit: celsius
         decimals: 0
-        thresholds:
-          mode: absolute
+        thresholds: &temperature
           steps:
             - { color: green, value: null }
             - { color: orange, value: 45 }
             - { color: red, value: 55 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: max(smartctl_device_temperature{temperature_type="current"})
+      - expr: max(smartctl_device_temperature{temperature_type="current"})
   - id: 21
     type: table
-    title: Drives
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 9, w: 24, x: 0, y: 48 }
+    title: Drive inventory
+    gridPos: { h: 9, w: 24, x: 0, y: 57 }
     fieldConfig:
       defaults:
         unit: none
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
+        thresholds: *greenValue
       overrides:
+        - *hostColumn
+        - matcher: { id: byName, options: temperature }
+          properties:
+            - { id: unit, value: celsius }
+            - { id: color, value: { mode: thresholds } }
+            - { id: thresholds, value: *temperature }
+            - { id: custom.cellOptions, value: { type: color-text } }
+        - matcher: { id: byName, options: power-on }
+          properties:
+            - { id: unit, value: dtdurations }
         - matcher: { id: byName, options: capacity }
           properties:
             - id: unit
               value: bytes
         - matcher: { id: byName, options: health }
           properties:
+            - { id: custom.cellOptions, value: { type: color-background, mode: basic } }
             - id: mappings
               value:
                 - type: value
                   options:
-                    "1": { text: PASSED, index: 0 }
-                    "0": { text: FAIL, index: 1 }
-    options:
-      showHeader: true
-      cellHeight: sm
+                    "1": { text: Passed, color: green, index: 0 }
+                    "0": { text: Failed, color: red, index: 1 }
+                - *missingHealth
     transformations:
-      - id: organize
-        options:
-          excludeByName:
-            Time: true
-            __name__: true
+      - id: filterFieldsByName
+        options: { exclude: { names: [Time, __name__, temperature_type] } }
       - id: merge
         options: {}
       - id: organize
@@ -606,6 +487,8 @@ panels:
           renameByName:
             "Value #B": capacity
             "Value #C": health
+            "Value #D": temperature
+            "Value #E": power-on
             model_name: model
             serial_number: serial
       - id: sortBy
@@ -615,24 +498,23 @@ panels:
             - { field: device, desc: false }
     targets:
       - refId: A
-        instant: true
-        format: table
         expr: smartctl_device
       - refId: B
-        instant: true
-        format: table
         expr: smartctl_device_capacity_bytes
       - refId: C
-        instant: true
-        format: table
         expr: smartctl_device_smart_status
+      - refId: D
+        expr: smartctl_device_temperature{temperature_type="current"}
+      - refId: E
+        expr: smartctl_device_power_on_seconds
   - id: 22
     type: timeseries
     title: Temperature
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 57 }
+    gridPos: { h: 8, w: 12, x: 0, y: 66 }
     fieldConfig:
       defaults:
+        links: *host
+        color: { mode: palette-classic-by-name }
         unit: celsius
         min: 0
         custom:
@@ -643,27 +525,19 @@ panels:
           gradientMode: opacity
           showPoints: never
           thresholdsStyle: { mode: dashed }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: green, value: null }
-            - { color: orange, value: 45 }
-            - { color: red, value: 55 }
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        thresholds: *temperature
+    options: *compare
     targets:
-      - refId: A
-        expr: smartctl_device_temperature{temperature_type="current"}
+      - expr: smartctl_device_temperature{temperature_type="current"}
         legendFormat: "{{host}} {{device}}"
   - id: 23
     type: timeseries
     title: Life remaining
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 57 }
+    gridPos: { h: 8, w: 12, x: 12, y: 66 }
     fieldConfig:
       defaults:
+        links: *host
+        color: { mode: palette-classic-by-name }
         unit: percent
         min: 0
         max: 100
@@ -676,50 +550,44 @@ panels:
           showPoints: never
           thresholdsStyle: { mode: dashed }
         thresholds:
-          mode: absolute
           steps:
             - { color: red, value: null }
             - { color: orange, value: 20 }
             - { color: green, value: 50 }
-      overrides: []
-    options:
+    options: &legendBelow
       legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: smartctl_device_attribute{attribute_name="Percent_Lifetime_Remain",attribute_value_type="value"}
+      - expr: smartctl_device_attribute{attribute_name="Percent_Lifetime_Remain",attribute_value_type="value"}
         legendFormat: "{{host}} {{device}}"
   - id: 24
     type: timeseries
     title: Bad sectors
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 65 }
+    gridPos: { h: 8, w: 12, x: 0, y: 74 }
     fieldConfig:
       defaults:
+        links: *host
         unit: short
         min: 0
         custom:
           drawStyle: line
-          lineInterpolation: linear
+          lineInterpolation: stepAfter
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"}
+      - expr: smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"}
         legendFormat: "{{host}} {{device}} {{attribute_name}}"
   - id: 25
     type: timeseries
     title: Power-on time
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 65 }
+    gridPos: { h: 8, w: 12, x: 12, y: 74 }
     fieldConfig:
       defaults:
+        links: *host
+        color: { mode: palette-classic-by-name }
         unit: dtdurations
         min: 0
         custom:
@@ -729,11 +597,7 @@ panels:
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: smartctl_device_power_on_seconds
+      - expr: smartctl_device_power_on_seconds
         legendFormat: "{{host}} {{device}}"

@@ -1,364 +1,314 @@
 title: Fleet / Services / IPFS
-uid: fleet-services-ipfs
-tags: [Fleet, IPFS, Prometheus]
-timezone: browser
-refresh: 30s
-time:
-  from: now-6h
-  to: now
-schemaVersion: 39
-graphTooltip: 1
-editable: true
+description: Kubo reachability, swarm connections, Bitswap traffic, DHT activity and storage on the selected node.
+tags: [Fleet, Fleet services, IPFS, Prometheus]
 links:
-  - title: Overview
-    url: /d/fleet-views-overview
-    type: link
-    icon: dashboard
-  - title: Host detail
-    url: /d/fleet-views-host
-    type: link
-    icon: dashboard
-  - title: Storage
-    url: /d/fleet-views-storage
-    type: link
-    icon: dashboard
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: "/d/fleet-views-host?var-host=${host}", keepTime: true }
+  - { title: Storage, type: link, url: /d/fleet-views-storage, keepTime: true }
+  - { title: Caddy, type: link, url: /d/fleet-services-caddy, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
 templating:
   list:
-    - name: host
-      label: Host
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(up{service="ipfs"}, host)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
-    - name: dataset
-      label: Dataset
-      type: query
-      datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-      query:
-        query: label_values(zfs_dataset_used_bytes{host="$host",name=~".*/ipfs"}, name)
-        refId: PrometheusVariableQueryEditor-VariableQuery
-      refresh: 1
-      sort: 1
-      hide: 0
-      multi: false
-      includeAll: false
+    - { name: host, label: Host, query: "label_values(up{service=\"ipfs\"}, host)" }
+    - { name: dataset, label: Dataset, query: "label_values(zfs_dataset_used_bytes{host=\"$host\",name=~\".*/ipfs\"}, name)" }
 panels:
   - id: 1
     type: stat
     title: Peers
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 0, y: 0 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 4, x: 0, y: 0 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
+        thresholds: &blueValue
           steps:
             - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+    options: &trend
       colorMode: value
-      graphMode: none
+      graphMode: area
       textMode: value
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: sum(ipfs_p2p_peers_total{host="$host"})
   - id: 2
     type: stat
     title: Connections
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 4, y: 0 }
+    description: Connection counts summed over resource manager scopes and directions.
+    gridPos: { h: 4, w: 4, x: 4, y: 0 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
+        thresholds: *blueValue
+    options: &stat
       colorMode: value
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: sum(libp2p_rcmgr_connections{host="$host"})
+      - expr: sum(libp2p_rcmgr_connections{host="$host"})
   - id: 3
     type: stat
-    title: Reachability
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 8, y: 0 }
+    title: AutoNAT
+    gridPos: { h: 4, w: 4, x: 8, y: 0 }
     fieldConfig:
       defaults:
         unit: none
-        mappings:
+        mappings: &reachability
           - type: value
             options:
-              "0": { text: unknown, index: 2 }
-              "1": { text: public, index: 0 }
-              "2": { text: private, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-            - { color: green, value: 1 }
-            - { color: orange, value: 2 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+              "0": { text: Unknown, color: blue, index: 2 }
+              "1": { text: Public, color: green, index: 0 }
+              "2": { text: Private, color: orange, index: 1 }
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: libp2p_autonat_reachability_status{host="$host"}
+      - expr: libp2p_autonat_reachability_status{host="$host"}
   - id: 4
     type: stat
-    title: Dataset
+    title: Dataset used
     description: Physical space used by the repo dataset, snapshots included.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 12, y: 0 }
+    gridPos: { h: 4, w: 4, x: 12, y: 0 }
     fieldConfig:
       defaults:
+        links: &storage
+          - { title: Inspect pools and datasets, url: "/d/fleet-views-storage?${__url_time_range}" }
         unit: bytes
-        thresholds:
-          mode: absolute
+        thresholds: &purpleValue
           steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+            - { color: purple, value: null }
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
   - id: 5
     type: stat
     title: Dataset free
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 16, y: 0 }
+    gridPos: { h: 4, w: 4, x: 16, y: 0 }
     fieldConfig:
       defaults:
+        links: *storage
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_available_bytes{host="$host",name="$dataset"}
   - id: 6
     type: stat
     title: Wantlist
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 6, w: 4, x: 20, y: 0 }
+    gridPos: { h: 4, w: 4, x: 20, y: 0 }
     fieldConfig:
       defaults:
         unit: short
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: ipfs_bitswap_wantlist_total{host="$host"}
+      - expr: ipfs_bitswap_wantlist_total{host="$host"}
   - id: 7
     type: stat
     title: Bitswap sent
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 6 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 0, y: 4 }
     fieldConfig:
       defaults:
         unit: Bps
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *purpleValue
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: rate(ipfs_bitswap_sent_all_blocks_bytes_sum{host="$host"}[$__rate_interval])
   - id: 8
     type: stat
     title: Bitswap received
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 6 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 5, y: 4 }
     fieldConfig:
       defaults:
         unit: Bps
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *trend
     targets:
-      - refId: A
-        instant: true
+      - range: true
         expr: rate(ipfs_bitswap_recv_all_blocks_bytes_sum{host="$host"}[$__rate_interval])
   - id: 9
     type: stat
-    title: Blockstore cache
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 6 }
+    title: Blockstore hit rate
+    description: Only intervals with cache lookups have a hit rate.
+    gridPos: { h: 4, w: 5, x: 10, y: 4 }
     fieldConfig:
       defaults:
         unit: percentunit
         min: 0
         max: 1
         decimals: 1
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: rate(ipfs_bs_cache_boxo_blockstore_cache_hits{host="$host"}[$__rate_interval]) / rate(ipfs_bs_cache_boxo_blockstore_cache_total{host="$host"}[$__rate_interval])
+      - expr: rate(ipfs_bs_cache_boxo_blockstore_cache_hits{host="$host"}[$__rate_interval]) / (rate(ipfs_bs_cache_boxo_blockstore_cache_total{host="$host"}[$__rate_interval]) > 0)
   - id: 10
     type: stat
     title: Goroutines
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 6 }
+    maxDataPoints: 180
+    gridPos: { h: 4, w: 5, x: 15, y: 4 }
     fieldConfig:
       defaults:
         unit: none
         decimals: 0
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
+        thresholds: *blueValue
+    options: *trend
+    targets:
+      - range: true
+        expr: go_goroutines{service="ipfs",host="$host"}
+  - id: 43
+    type: stat
+    title: Kubo scrape
+    gridPos: { h: 4, w: 4, x: 20, y: 4 }
+    fieldConfig:
+      defaults:
+        links:
+          - { title: Inspect scrapes, url: "/d/fleet-services-observability?${__url_time_range}" }
+        mappings: &scrapeStates
+          - type: value
+            options:
+              "1": { text: Up, color: green, index: 0 }
+              "0": { text: Down, color: red, index: 1 }
+    options: &status
+      colorMode: background
       graphMode: none
       textMode: value
     targets:
-      - refId: A
-        instant: true
-        expr: go_goroutines{service="ipfs",host="$host"}
+      - expr: up{service="ipfs",host="$host"}
   - id: 11
     type: row
-    title: Swarm
-    collapsed: false
-    gridPos: { h: 1, w: 24, x: 0, y: 11 }
-    panels: []
+    title: Swarm · reachability and block traffic
+    gridPos: { h: 1, w: 24, x: 0, y: 8 }
+  - id: 44
+    type: state-timeline
+    title: AutoNAT and scrape history
+    description: Compare libp2p’s assessment of inbound reachability with the local Kubo metrics endpoint.
+    gridPos: { h: 5, w: 12, x: 0, y: 9 }
+    fieldConfig:
+      defaults:
+        color: { mode: fixed, fixedColor: text }
+        custom: { fillOpacity: 80, lineWidth: 0, spanNulls: false }
+        mappings: *reachability
+      overrides:
+        - matcher: { id: byName, options: Scrape }
+          properties:
+            - { id: mappings, value: *scrapeStates }
+    options:
+      mergeValues: true
+      rowHeight: 0.75
+      showValue: auto
+      legend: { showLegend: false }
+      tooltip: { mode: single }
+    targets:
+      - refId: A
+        expr: libp2p_autonat_reachability_status{host="$host"}
+        legendFormat: AutoNAT
+      - refId: B
+        expr: up{service="ipfs",host="$host"}
+        legendFormat: Scrape
+  - id: 45
+    type: stat
+    title: Bitswap volume · 24h
+    gridPos: { h: 5, w: 7, x: 12, y: 9 }
+    fieldConfig:
+      defaults:
+        unit: bytes
+        color: { mode: fixed, fixedColor: blue }
+      overrides:
+        - matcher: { id: byName, options: Sent }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+    options:
+      textMode: value_and_name
+      colorMode: value
+      graphMode: none
+      wideLayout: false
+    targets:
+      - refId: A
+        expr: >-
+          sum(increase(ipfs_bitswap_recv_all_blocks_bytes_sum{host="$host"}[24h] anchored)
+          and (ipfs_bitswap_recv_all_blocks_bytes_sum{host="$host"} offset 24h
+          or count_over_time(ipfs_bitswap_recv_all_blocks_bytes_sum{host="$host"}[24h]) > 1))
+        legendFormat: Received
+      - refId: B
+        expr: >-
+          sum(increase(ipfs_bitswap_sent_all_blocks_bytes_sum{host="$host"}[24h] anchored)
+          and (ipfs_bitswap_sent_all_blocks_bytes_sum{host="$host"} offset 24h
+          or count_over_time(ipfs_bitswap_sent_all_blocks_bytes_sum{host="$host"}[24h]) > 1))
+        legendFormat: Sent
+  - id: 46
+    type: stat
+    title: Duplicate bytes · 24h
+    description: Share of received Bitswap block bytes that were duplicates. No ratio is shown when no bytes arrived.
+    gridPos: { h: 5, w: 5, x: 19, y: 9 }
+    fieldConfig:
+      defaults: { unit: percentunit, decimals: 2, color: { mode: fixed, fixedColor: blue } }
+    options: *stat
+    targets:
+      - expr: >-
+          sum(increase(ipfs_bitswap_recv_dup_blocks_bytes_sum{host="$host"}[24h] anchored)
+          and (ipfs_bitswap_recv_dup_blocks_bytes_sum{host="$host"} offset 24h
+          or count_over_time(ipfs_bitswap_recv_dup_blocks_bytes_sum{host="$host"}[24h]) > 1))
+          / (sum(increase(ipfs_bitswap_recv_all_blocks_bytes_sum{host="$host"}[24h] anchored)) > 0)
   - id: 12
     type: timeseries
     title: Peers by transport
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 12 }
+    gridPos: { h: 7, w: 12, x: 0, y: 14 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
         custom:
           drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
+          lineInterpolation: stepAfter
+          lineWidth: 1
+          fillOpacity: 55
+          stacking: { mode: normal, group: A }
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
+    options: &compare
+      legend: { displayMode: table, placement: right, showLegend: true, calcs: [lastNotNull, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: sum by (transport) (ipfs_p2p_peers_total{host="$host"})
+      - expr: sum by (transport) (ipfs_p2p_peers_total{host="$host"})
         legendFormat: "{{transport}}"
   - id: 13
     type: timeseries
-    title: Connections
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 12 }
+    title: Connections by direction and scope
+    gridPos: { h: 7, w: 12, x: 12, y: 14 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
+        color: { mode: palette-classic-by-name }
+        custom: &lines
           drawStyle: line
           lineInterpolation: linear
           lineWidth: 2
           fillOpacity: 10
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *compare
     targets:
-      - refId: A
-        expr: sum by (dir, scope) (libp2p_rcmgr_connections{host="$host"})
+      - expr: sum by (dir, scope) (libp2p_rcmgr_connections{host="$host"})
         legendFormat: "{{dir}} {{scope}}"
   - id: 14
     type: timeseries
     title: Connection churn
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 0, y: 20 }
+    gridPos: { h: 7, w: 12, x: 0, y: 21 }
     fieldConfig:
       defaults:
         unit: ops
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+      overrides:
+        - matcher: { id: byName, options: dial errors }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: red } }
+            - { id: custom.drawStyle, value: bars }
+            - { id: custom.fillOpacity, value: 70 }
+    options: *compare
     targets:
       - refId: A
         expr: sum(rate(libp2p_swarm_connections_opened_total{host="$host"}[$__rate_interval]))
@@ -372,21 +322,13 @@ panels:
   - id: 15
     type: timeseries
     title: Addresses
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 8, w: 12, x: 12, y: 20 }
+    gridPos: { h: 7, w: 12, x: 12, y: 21 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
+        custom: *lines
+    options: &legendBelow
       legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
       tooltip: { mode: multi, sort: desc }
     targets:
@@ -398,30 +340,18 @@ panels:
         legendFormat: unknown
   - id: 16
     type: row
-    title: Bitswap
-    collapsed: false
+    title: Bitswap · task queues and exchange
     gridPos: { h: 1, w: 24, x: 0, y: 28 }
-    panels: []
   - id: 17
     type: timeseries
     title: Tasks
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 29 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
       - refId: A
         expr: ipfs_bitswap_active_tasks{host="$host"}
@@ -438,23 +368,13 @@ panels:
   - id: 18
     type: timeseries
     title: Wantlist
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 29 }
     fieldConfig:
       defaults:
         unit: short
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
       - refId: A
         expr: ipfs_bitswap_wantlist_total{host="$host"}
@@ -470,24 +390,22 @@ panels:
         legendFormat: haves received
   - id: 19
     type: timeseries
-    title: Throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Bitswap · receive ↑ / send ↓
     gridPos: { h: 8, w: 12, x: 0, y: 37 }
     fieldConfig:
       defaults:
         unit: Bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: A }
+          properties: &outgoing
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+            - { id: custom.transform, value: negative-Y }
+        - matcher: { id: byFrameRefID, options: C }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: orange } }
+    options: *compare
     targets:
       - refId: A
         expr: rate(ipfs_bitswap_sent_all_blocks_bytes_sum{host="$host"}[$__rate_interval])
@@ -500,24 +418,24 @@ panels:
         legendFormat: duplicate received
   - id: 20
     type: timeseries
-    title: HTTP exchange
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: HTTP exchange · rates and in-flight requests
     gridPos: { h: 8, w: 12, x: 12, y: 37 }
     fieldConfig:
       defaults:
-        unit: ops
+        unit: reqps
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: B }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: red } }
+        - matcher: { id: byFrameRefID, options: C }
+          properties:
+            - { id: color, value: { mode: fixed, fixedColor: purple } }
+            - { id: unit, value: none }
+            - { id: custom.axisPlacement, value: right }
+    options: *legendBelow
     targets:
       - refId: A
         expr: rate(exchange_httpnet_requests_total{host="$host"}[$__rate_interval])
@@ -530,78 +448,43 @@ panels:
         legendFormat: in flight
   - id: 21
     type: row
-    title: DHT
-    collapsed: false
+    title: DHT · messages and provider records
     gridPos: { h: 1, w: 24, x: 0, y: 45 }
-    panels: []
   - id: 22
     type: timeseries
     title: Inbound RPC
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 46 }
-    fieldConfig:
+    fieldConfig: &rpc
       defaults:
         unit: ops
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
+        color: { mode: palette-classic-by-name }
+        custom: *lines
+    options: &meanMax
       legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [mean, max] }
       tooltip: { mode: multi, sort: desc }
     targets:
-      - refId: A
-        expr: sum by (message_type) (rate(rpc_inbound_messages_total{host="$host"}[$__rate_interval]))
+      - expr: sum by (message_type) (rate(rpc_inbound_messages_total{host="$host"}[$__rate_interval]))
         legendFormat: "{{message_type}}"
   - id: 23
     type: timeseries
     title: Outbound RPC
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 46 }
-    fieldConfig:
-      defaults:
-        unit: ops
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: table, placement: bottom, showLegend: true, calcs: [mean, max] }
-      tooltip: { mode: multi, sort: desc }
+    fieldConfig: *rpc
+    options: *meanMax
     targets:
-      - refId: A
-        expr: sum by (message_type) (rate(rpc_outbound_messages_total{host="$host"}[$__rate_interval]))
+      - expr: sum by (message_type) (rate(rpc_outbound_messages_total{host="$host"}[$__rate_interval]))
         legendFormat: "{{message_type}}"
   - id: 24
     type: timeseries
     title: RPC errors
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 54 }
     fieldConfig:
       defaults:
         unit: ops
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
       - refId: A
         expr: sum(rate(rpc_inbound_message_errors_total{host="$host"}[$__rate_interval]))
@@ -615,87 +498,60 @@ panels:
   - id: 25
     type: timeseries
     title: Provides
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 54 }
     fieldConfig:
       defaults:
         unit: ops
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: sum by (dht) (rate(provider_provides_total{host="$host"}[$__rate_interval]))
+      - expr: sum by (dht) (rate(provider_provides_total{host="$host"}[$__rate_interval]))
         legendFormat: "{{dht}}"
   - id: 26
     type: row
-    title: Node
-    collapsed: false
+    title: $host · resources and Kubo runtime
     gridPos: { h: 1, w: 24, x: 0, y: 62 }
-    panels: []
   - id: 27
     type: timeseries
     title: CPU
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 63 }
     fieldConfig:
       defaults:
         unit: percent
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: &host
+          - { title: Inspect $host, url: "/d/fleet-views-host?var-host=${host}&${__url_time_range}" }
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval])))
+      - expr: >-
+          100 * (1 - avg(
+            (rate(node_cpu_seconds_total{host="$host",mode="idle"}[$__rate_interval]) and node_cpu_seconds_total{host="$host",mode="idle"})
+            / ignoring (mode) (sum without (mode) (rate(node_cpu_seconds_total{host="$host"}[$__rate_interval])) > 0)
+          ))
         legendFormat: host CPU
   - id: 28
     type: timeseries
     title: Memory used (apps)
     description: Excludes reclaimable ZFS ARC.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 63 }
     fieldConfig:
       defaults:
         unit: percent
         min: 0
         max: 100
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 25
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: purple }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
+      - expr: 100 * (1 - node:memory_available_with_arc_bytes{host="$host"} / node_memory_MemTotal_bytes{host="$host"})
         legendFormat: memory
   - id: 29
     type: timeseries
     title: Go heap
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 71 }
     fieldConfig:
       defaults:
@@ -708,10 +564,7 @@ panels:
           fillOpacity: 15
           gradientMode: opacity
           showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+    options: *legendBelow
     targets:
       - refId: A
         expr: go_memstats_heap_inuse_bytes{service="ipfs",host="$host"}
@@ -722,47 +575,30 @@ panels:
   - id: 30
     type: timeseries
     title: GC pause
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 71 }
     fieldConfig:
       defaults:
         unit: s
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: rate(go_gc_duration_seconds_sum{service="ipfs",host="$host"}[$__rate_interval]) / rate(go_gc_duration_seconds_count{service="ipfs",host="$host"}[$__rate_interval])
+      - expr: rate(go_gc_duration_seconds_sum{service="ipfs",host="$host"}[$__rate_interval]) / rate(go_gc_duration_seconds_count{service="ipfs",host="$host"}[$__rate_interval])
         legendFormat: average pause
   - id: 31
     type: timeseries
-    title: Host throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Host network · receive ↑ / transmit ↓
     gridPos: { h: 8, w: 12, x: 0, y: 79 }
     fieldConfig:
       defaults:
         unit: bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: B }
+          properties: *outgoing
+    options: *compare
     targets:
       - refId: A
         expr: 8 * sum(rate(node_network_receive_bytes_total{host="$host",device!~"lo|tailscale0|veth.*|docker.*|br-.*|virbr.*|tap.*|tun.*"}[$__rate_interval]))
@@ -772,57 +608,40 @@ panels:
         legendFormat: tx
   - id: 32
     type: timeseries
-    title: Disk throughput
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Disks · read ↑ / write ↓
     gridPos: { h: 8, w: 12, x: 12, y: 79 }
     fieldConfig:
       defaults:
         unit: Bps
-        min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: smooth
-          lineWidth: 2
-          fillOpacity: 20
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        links: *host
+        color: { mode: fixed, fixedColor: blue }
+        custom: *lines
+      overrides:
+        - matcher: { id: byFrameRefID, options: A }
+          properties: *outgoing
+    options: *compare
     targets:
       - refId: A
-        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_written_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: written
       - refId: B
-        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"^(sr|loop|ram|zram|dm-|md)"}[$__rate_interval]))
+        expr: sum(rate(node_disk_read_bytes_total{host="$host",device!~"(sr|loop|ram|zram|dm-|md).*"}[$__rate_interval]))
         legendFormat: read
   - id: 33
     type: row
-    title: Storage
-    collapsed: false
+    title: ZFS · $dataset
     gridPos: { h: 1, w: 24, x: 0, y: 87 }
-    panels: []
   - id: 34
     type: timeseries
     title: Dataset usage
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 0, y: 88 }
     fieldConfig:
       defaults:
+        links: *storage
         unit: bytes
         min: 0
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
       - refId: A
         expr: zfs_dataset_used_bytes{host="$host",name="$dataset"}
@@ -834,54 +653,31 @@ panels:
     type: timeseries
     title: Dataset growth (per day)
     description: Slope over the last 6h, extrapolated to a day.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 8, w: 12, x: 12, y: 88 }
     fieldConfig:
       defaults:
         unit: bytes
-        custom:
-          drawStyle: line
-          lineInterpolation: linear
-          lineWidth: 2
-          fillOpacity: 10
-          gradientMode: opacity
-          showPoints: never
-      overrides: []
-    options:
-      legend: { displayMode: list, placement: bottom, showLegend: true, calcs: [] }
-      tooltip: { mode: multi, sort: desc }
+        custom: *lines
+    options: *legendBelow
     targets:
-      - refId: A
-        expr: deriv(zfs_dataset_referenced_bytes{host="$host",name="$dataset"}[6h]) * 86400
+      - expr: deriv(zfs_dataset_referenced_bytes{host="$host",name="$dataset"}[6h]) * 86400
         legendFormat: growth
   - id: 36
     type: stat
-    title: Compression
-    description: Physical used divided by logical used; below 1 means ZFS is compressing the dataset.
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
+    title: Physical / logical space
+    description: Physical usage as a fraction of logical space, including ZFS compression and overhead.
     gridPos: { h: 5, w: 8, x: 0, y: 96 }
     fieldConfig:
       defaults:
-        unit: ratio
-        decimals: 2
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        unit: percentunit
+        decimals: 1
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_used_bytes{host="$host",name="$dataset"} / zfs_dataset_logical_used_bytes{host="$host",name="$dataset"}
   - id: 37
     type: stat
     title: Quota
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 8, y: 96 }
     fieldConfig:
       defaults:
@@ -890,55 +686,32 @@ panels:
           - type: value
             options:
               "0": { text: none, index: 0 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_quota_bytes{host="$host",name="$dataset"}
   - id: 38
     type: stat
     title: Written
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
     gridPos: { h: 5, w: 8, x: 16, y: 96 }
     fieldConfig:
       defaults:
         unit: bytes
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: blue, value: null }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: value
-      graphMode: none
-      textMode: value
+        thresholds: *blueValue
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
+      - expr: zfs_dataset_written_bytes{host="$host",name="$dataset"}
   - id: 39
     type: row
-    title: Service
-    collapsed: false
+    title: Service and socket activation
     gridPos: { h: 1, w: 24, x: 0, y: 101 }
-    panels: []
   - id: 40
     type: stat
     title: ipfs.service
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 0, y: 102 }
-    fieldConfig:
+    gridPos: { h: 5, w: 8, x: 0, y: 102 }
+    fieldConfig: &unitState
       defaults:
+        links: *host
         unit: none
         mappings:
           - type: value
@@ -946,101 +719,25 @@ panels:
               "1": { text: active, index: 0 }
               "0": { text: inactive, index: 1 }
         thresholds:
-          mode: absolute
           steps:
             - { color: red, value: null }
             - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+    options: *status
     targets:
-      - refId: A
-        instant: true
-        expr: node_systemd_unit_state{host="$host",name="ipfs.service",state="active"}
+      - expr: node_systemd_unit_state{host="$host",name="ipfs.service",state="active"}
   - id: 41
     type: stat
     title: API socket
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 6, y: 102 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "1": { text: active, index: 0 }
-              "0": { text: inactive, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: red, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+    gridPos: { h: 5, w: 8, x: 8, y: 102 }
+    fieldConfig: *unitState
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: node_systemd_unit_state{host="$host",name="ipfs-api.socket",state="active"}
+      - expr: node_systemd_unit_state{host="$host",name="ipfs-api.socket",state="active"}
   - id: 42
     type: stat
     title: Gateway socket
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 12, y: 102 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "1": { text: active, index: 0 }
-              "0": { text: inactive, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: red, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
+    gridPos: { h: 5, w: 8, x: 16, y: 102 }
+    fieldConfig: *unitState
+    options: *stat
     targets:
-      - refId: A
-        instant: true
-        expr: node_systemd_unit_state{host="$host",name="ipfs-gateway.socket",state="active"}
-  - id: 43
-    type: stat
-    title: Scrape
-    datasource: { type: prometheus, uid: "${DS_PROMETHEUS}" }
-    gridPos: { h: 5, w: 6, x: 18, y: 102 }
-    fieldConfig:
-      defaults:
-        unit: none
-        mappings:
-          - type: value
-            options:
-              "1": { text: up, index: 0 }
-              "0": { text: down, index: 1 }
-        thresholds:
-          mode: absolute
-          steps:
-            - { color: red, value: null }
-            - { color: green, value: 1 }
-      overrides: []
-    options:
-      reduceOptions: { calcs: [lastNotNull], fields: "", values: false }
-      colorMode: background
-      graphMode: none
-      textMode: value
-    targets:
-      - refId: A
-        instant: true
-        expr: up{service="ipfs"}
+      - expr: node_systemd_unit_state{host="$host",name="ipfs-gateway.socket",state="active"}

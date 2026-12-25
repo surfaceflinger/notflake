@@ -1,40 +1,28 @@
 {
+  inputs,
   jaq,
   lib,
-  remoteSources,
+  prometheus,
   runCommandLocal,
   ...
 }:
 let
   datasourceUid = "skogsduva-prometheus";
 
-  # resolve grafana.com prometheus placeholders and strip import metadata for file provisioning
-  placeholder = ''"^[$][{](?i:ds_prometheus|datasource)[}]$"'';
-  datasourceVariable = ''"^(?i:ds_prometheus|datasource)$"'';
-
-  normalize = ''
-    walk(
-      if type == "object" and (.datasource | type) == "string" and (.datasource | test(${placeholder}))
-      then .datasource = { type: "prometheus", uid: $ds }
-      else . end
-    )
-    | walk(
-        if type == "object" and (.uid | type) == "string" and (.uid | test(${placeholder}))
-        then .uid = $ds
-        else . end
-      )
-    | if (.templating.list | type) == "array" then
-        .templating.list |= map(select((.type == "datasource" and (.name | test(${datasourceVariable}))) | not))
-      else . end
-    | del(.__inputs, .__requires, .id, .version)
-    | .uid = $uid
-    | if [.. | strings | select(test("[$][{][Dd][Ss]_"))] | length > 0
-      then error("unresolved datasource placeholder, map it in the placeholder list")
-      else . end
-    | select((.title | type) == "string" and .title != "" and (.panels | type) == "array")
-  '';
-
-  remote = lib.mapAttrsToList (uid: src: { inherit uid src; }) remoteSources;
+  remote = [
+    {
+      uid = "node-exporter-full";
+      src = inputs.grafana-node-exporter-full;
+    }
+    {
+      uid = "asus-openwrt-router";
+      src = inputs.grafana-asus-openwrt-router;
+    }
+    {
+      uid = "caddy";
+      src = inputs.grafana-caddy;
+    }
+  ];
 
   localDashboard = name: {
     uid = lib.removeSuffix ".yaml" (lib.removeSuffix ".yml" name);
@@ -53,14 +41,24 @@ let
 in
 runCommandLocal "grafana-dashboards"
   {
-    nativeBuildInputs = [ jaq ];
+    nativeBuildInputs = [
+      jaq
+      prometheus.cli
+    ];
     passthru.datasourceUid = datasourceUid;
   }
   ''
     mkdir $out
     ${lib.concatMapStringsSep "\n" (dashboard: ''
-      jaq --from yaml '.' ${dashboard.src} \
-        | jaq --arg uid '${dashboard.uid}' --arg ds '${datasourceUid}' -e '${normalize}' \
-        > $out/${dashboard.uid}.json
+      uid=${lib.escapeShellArg dashboard.uid}
+      jaq --from yaml --arg uid "$uid" --arg ds ${datasourceUid} -e -f ${./normalize.jq} \
+        ${dashboard.src} > "$out/$uid.json"
     '') dashboards}
+
+    jaq -ne --slurpfile overview $out/fleet-views-overview.json \
+      --slurpfile host $out/fleet-views-host.json \
+      --slurpfile caddy $out/fleet-services-caddy.json \
+      --slurpfile ipfs $out/fleet-services-ipfs.json \
+      --slurpfile snowflake $out/fleet-services-snowflake.json -f ${./tests.jq} > tests.json
+    promtool test rules tests.json
   ''
