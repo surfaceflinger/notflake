@@ -15,14 +15,20 @@
         security = {
           sandbox.enable = false;
           webGPU.enable = true;
-          sanitizeOnShutdown.sanitize = {
-            formdata = true;
-            history = true;
+          maxTabsUndo = 0;
+        };
+
+        wrapperArgs.extraPolicies = {
+          PromptForDownloadLocation = false;
+          # the boolean policy would also clear cookies and site storage
+          SanitizeOnShutdown = {
+            History = true;
+            FormData = true;
+            SiteSettings = false;
           };
         };
 
         settings = {
-          "browser.download.useDownloadDir" = true;
           "browser.uidensity" = 1;
           "dom.event.clipboardevents.enabled" = true;
 

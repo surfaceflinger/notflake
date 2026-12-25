@@ -1,11 +1,6 @@
 {
   den.aspects.desktop.homeManager =
-    {
-      lib,
-      osConfig,
-      pkgs,
-      ...
-    }:
+    { config, lib, ... }:
     let
       bind = app: mimes: lib.genAttrs mimes (_: [ app ]);
 
@@ -26,17 +21,6 @@
           "x-scheme-handler/unknown"
         ])
         (bind "org.kde.dolphin.desktop" [ "inode/directory" ])
-        (bind "org.equeim.Rtremotesf.desktop" [
-          "application/x-bittorrent"
-          "x-scheme-handler/magnet"
-        ])
-        (bind "vesktop.desktop" [ "x-scheme-handler/discord" ])
-        (bind "slack.desktop" [ "x-scheme-handler/slack" ])
-        (bind "steam.desktop" [
-          "x-scheme-handler/steam"
-          "x-scheme-handler/steamlink"
-        ])
-        (bind "org.telegram.desktop.desktop" [ "x-scheme-handler/tg" ])
         (bind "org.kde.ark.desktop" [
           "application/gzip"
           "application/vnd.rar"
@@ -112,46 +96,13 @@
           "text/plain"
         ])
       ];
-
-      autostart = map pkgs.makeDesktopItem (
-        [
-          {
-            name = "schizofox";
-            desktopName = "Schizofox";
-            exec = "schizofox";
-          }
-          {
-            name = "vesktop";
-            desktopName = "Vesktop";
-            exec = "vesktop";
-          }
-          {
-            name = "telegram";
-            desktopName = "Telegram";
-            exec = "Telegram";
-          }
-          {
-            name = "halloy";
-            desktopName = "Halloy";
-            exec = "halloy";
-          }
-        ]
-        ++ lib.optional osConfig.programs.steam.enable {
-          name = "steam";
-          desktopName = "Steam";
-          exec = "steam -silent";
-        }
-      );
     in
     {
-      xdg.autostart = {
-        enable = true;
-        entries = map (entry: "${entry}/share/applications/${entry.name}") autostart;
-      };
+      xdg.autostart.enable = true;
 
       xdg.mimeApps = {
         enable = true;
-        associations.added = associations;
+        associations.added = config.xdg.mimeApps.defaultApplications;
         defaultApplications = associations;
       };
     };

@@ -23,7 +23,7 @@
         keep-open = true;
         save-position-on-quit = true;
 
-        screenshot-directory = "~~desktop/Pictures/mpv/";
+        screenshot-dir = "~/Pictures/mpv/";
         screenshot-format = "png";
         screenshot-template = "%F-%p-%n";
 
@@ -31,7 +31,7 @@
         slang = "enm,eng,en";
 
         hwdec = "auto-safe";
-        ytdl-format = "bestvideo[height<=480][vcodec=avc1]+bestaudio/bestvideo[height<=480]+bestaudio/best[height<=480]/best";
+        ytdl-format = "bestvideo[height<=480][vcodec^=avc1]+bestaudio/bestvideo[height<=480]+bestaudio/best[height<=480]/best";
       };
     };
   };

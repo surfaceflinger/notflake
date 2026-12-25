@@ -3,8 +3,10 @@
     nixos = { pkgs, ... }: {
       # qt.enable would install qt5ct and Qt5 plugin paths; only Qt6 is needed
       environment.systemPackages = [ pkgs.qt6Packages.qt6ct ];
+      environment.pathsToLink = [ "/share/color-schemes" ];
 
       environment.variables.QT_QPA_PLATFORMTHEME = "qt5ct";
+      environment.sessionVariables.QT_NO_SYNTHESIZED_BOLD = 1;
 
       environment.profileRelativeSessionVariables = {
         QT_PLUGIN_PATH = [ "/${pkgs.qt6.qtbase.qtPluginPrefix}" ];

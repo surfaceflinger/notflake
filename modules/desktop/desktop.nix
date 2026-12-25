@@ -5,7 +5,7 @@
       den.aspects.networkmanager
     ];
 
-    nixos = { pkgs, ... }: {
+    nixos = { lib, pkgs, ... }: {
       imports = [ "${inputs.srvos}/nixos/desktop" ];
 
       time.timeZone = "Europe/Warsaw";
@@ -15,14 +15,7 @@
 
       environment.sessionVariables = {
         FREETYPE_PROPERTIES = "autofitter:no-stem-darkening=0 autofitter:darkening-parameters=500,0,1000,500,2500,500,4000,0 cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0";
-        QT_NO_SYNTHESIZED_BOLD = 1;
         NIXOS_OZONE_WL = "1";
-      };
-
-      # agy still uploads telemetry to play.googleapis.com with telemetry off
-      networking.hosts = {
-        "0.0.0.0" = [ "play.googleapis.com" ];
-        "::" = [ "play.googleapis.com" ];
       };
 
       fonts = {
@@ -40,7 +33,7 @@
 
       services = {
         libinput.enable = true;
-        upower.enable = true;
+        upower.enable = lib.mkDefault true;
         gnome.at-spi2-core.enable = true;
         gvfs.enable = true;
         trezord.enable = true;
@@ -51,8 +44,6 @@
 
         # graphical-desktop pulls speechd and ~700 MiB of mbrola voices
         speechd.enable = false;
-        # power management is tlp/tuned's job
-        power-profiles-daemon.enable = false;
 
         logind.settings.Login.HandlePowerKey = "ignore";
       };
@@ -63,7 +54,5 @@
 
       programs.ssh.startAgent = true;
     };
-
-    homeManager.services.podman.enable = true;
   };
 }

@@ -8,9 +8,12 @@
 
       overlays.enable = false;
 
-      targets.gnome.enable = false;
-      targets.mangohud.enable = false;
-      targets.wpaperd.enable = false;
+      targets = {
+        gnome.enable = false;
+        mangohud.enable = false;
+        river.enable = false;
+        wpaperd.enable = false;
+      };
 
       polarity = "dark";
 
