@@ -1,4 +1,4 @@
-{ inputs, ... }: {
+{ inputs, self, ... }: {
   den.aspects.ethereum = {
     node.nixos = { lib, pkgs, ... }: {
       imports = [ inputs.ethereum-nix.nixosModules.default ];
@@ -26,14 +26,7 @@
 
       services.ethereum.erigon.mainnet = {
         enable = true;
-        package =
-          inputs.ethereum-nix.packages.${pkgs.stdenv.hostPlatform.system}.erigon.overrideAttrs
-            (old: {
-              patches = (old.patches or [ ]) ++ [
-                ./erigon-dual-stack.patch
-                ./erigon-dht-pex.patch
-              ];
-            });
+        package = self.packages.${pkgs.stdenv.hostPlatform.system}.erigon-patched;
 
         settings = {
           chain = "mainnet";
