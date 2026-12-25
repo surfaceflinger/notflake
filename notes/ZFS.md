@@ -1,69 +1,68 @@
-## create encrypted pool with stripe:
+# ZFS on `blahaj`
 
-```
-zpool create -f \
-  -o ashift=13 \
-  -O acltype=posixacl \
-  -O atime=off \
-  -O checksum=blake3 \
-  -O compression=zstd \
-  -O devices=off \
-  -O dnodesize=auto \
-  -O normalization=formD \
-  -O utf8only=on \
-  -O xattr=sa \
-  \
-  -O encryption=aes-256-gcm \
-  -O keyformat=passphrase \
-  -O keylocation=prompt \
-  \
-  -R /mnt \
-  -O mountpoint=none \
-  blahaj \
-  /dev/disk/by-id/ata-CT250MX500SSD1_2141E5D95F83-part2 /dev/disk/by-id/ata-CT250MX500SSD1_2141E5D95F96
+The root filesystem is tmpfs. [Core mounts](../modules/core/mounts.nix) use
+`<hostname>/NixOS` for persistent data. [Host storage](../modules/hosts/blahaj/storage.nix)
+sets the ZFS host ID, EFI partition and extra pools.
+
+## Create the system pool
+
+> [!WARNING]
+> For a fresh installation only. Set `disk1` and `disk2` to the intended unused
+> `/dev/disk/by-id/` paths. This is a stripe: losing either device loses the pool.
+> Preview the layout with `-n`, verify both paths, then repeat without `-n` to create it.
+
+```sh
+zpool create -n -R /mnt -o ashift=13 \
+  -O canmount=off -O mountpoint=none \
+  -O acltype=posix -O atime=off -O checksum=blake3 -O compression=zstd \
+  -O devices=off -O dnodesize=auto -O normalization=formD -O utf8only=on -O xattr=sa \
+  -O encryption=aes-256-gcm -O keyformat=passphrase -O keylocation=prompt \
+  blahaj "${disk1:?set disk1}" "${disk2:?set disk2}"
 ```
 
-once zpool is imported, every dataset that's marked as canmount=on and has set mountpoint will be mounted automatically. `-R /mnt` will prefix every dataset mountpoint with `/mnt` (temporarily, for os installation only).
+`-R /mnt` prefixes mountpoints for this import. Child datasets inherit encryption
+from the root dataset. Dataset names remain visible while locked.
 
-every `-O` attribute passed to `zpool create` is actually some `-o` setting for dataset. setting them to zpool will make it so every dataset will have these by default. this includes encryption - zpool isn't encrypted, datasets are. (yeah, this leaks zpool structure)
+## Create the datasets
 
-## create datasets.
+The [snapshot timers](../modules/core/zfs.nix) select mounted filesystems with
+`com.sun:auto-snapshot=true`. Enable it on the pool's root dataset. `/nix` and
+`/var/log` opt out. Parents with `canmount=off` pass their mountpoints on to
+children while leaving `/`, `/etc` and `/var` on tmpfs.
 
-```
+```sh
+zfs set com.sun:auto-snapshot=true blahaj
 zfs create -o canmount=off -o mountpoint=/ blahaj/NixOS
-zfs create -o canmount=off                 blahaj/NixOS/etc
-zfs create -o canmount=on                  blahaj/NixOS/etc/NetworkManager
-zfs create -o canmount=on                  blahaj/NixOS/etc/ssh
-zfs create -o canmount=on                  blahaj/NixOS/home
-zfs create -o canmount=on                  blahaj/NixOS/nix
-zfs create -o canmount=off                 blahaj/NixOS/var
-zfs create -o canmount=on                  blahaj/NixOS/var/cache
-zfs create -o canmount=on                  blahaj/NixOS/var/lib
-zfs create -o canmount=on                  blahaj/NixOS/var/log
-zfs create -o canmount=on                  blahaj/NixOS/vol/Games
+zfs create -o canmount=off blahaj/NixOS/etc
+zfs create -o canmount=off blahaj/NixOS/etc/NetworkManager
+zfs create blahaj/NixOS/etc/NetworkManager/system-connections
+zfs create blahaj/NixOS/etc/lact
+zfs create blahaj/NixOS/etc/nixos
+zfs create blahaj/NixOS/etc/ssh
+zfs create blahaj/NixOS/home
+zfs create -o com.sun:auto-snapshot=false blahaj/NixOS/nix
+zfs create -o canmount=off blahaj/NixOS/var
+zfs create blahaj/NixOS/var/cache
+zfs create blahaj/NixOS/var/lib
+zfs create -o com.sun:auto-snapshot=false blahaj/NixOS/var/log
 ```
 
-why datasets like `blahaj/NixOS` have mountpoints but `canmount` is set to `off`? - well, you don't have to create these datasets at all. it'll just work like a `container` for eg. `blahaj/NixOS/etc` so `zfs show` can show sum of used space and "slave" datasets will inherit parent `-o` options.
+Games use separate datasets with explicit mountpoints:
 
-if you want to eg. create just `blahaj/NixOS/etc/nixos` without "container" datasets then you will have to setup its mountpoint explicitly.
+| Dataset | Mountpoint | Automatic snapshots |
+| --- | --- | --- |
+| `blahaj/Games` | `/vol/blahaj/Games` | Inherited from `blahaj` (on) |
+| `smolhaj/Games` | `/vol/Games` | Inherited from `smolhaj` (off) |
 
-in my example it'll just inherit `mountpoint=/` and because it's a "slave" dataset - it'll transparently append `/etc` to the end.
+## Verify after boot
 
-## example result
-
-`# zfs list`
-
+```sh
+zfs list -r -t filesystem -o name,canmount,mounted,mountpoint,com.sun:auto-snapshot blahaj/NixOS
+zfs get -o name,property,value,source com.sun:auto-snapshot,com.sun:auto-snapshot:daily blahaj/NixOS/home blahaj/NixOS/var/lib
+systemctl list-timers 'zfs-snapshot-*'
+zfs list -r -t snapshot -o name,creation -s creation blahaj/NixOS/home blahaj/NixOS/var/lib
 ```
-NAME                           USED  AVAIL     REFER  MOUNTPOINT
-blahaj                         152G   296G      192K  none
-blahaj/Games                   126G   296G      126G  /vol/Games
-blahaj/NixOS                  25.9G   296G      192K  /
-blahaj/NixOS/etc              5.16M   296G      192K  /etc
-blahaj/NixOS/etc/nixos        4.97M   296G     4.97M  /etc/nixos
-blahaj/NixOS/home             14.8G   296G     14.8G  /home
-blahaj/NixOS/nix              9.08G   296G     9.08G  /nix
-blahaj/NixOS/persist          2.02M   296G     2.02M  /persist
-blahaj/NixOS/var              2.04G   296G      192K  /var
-blahaj/NixOS/var/lib          2.04G   296G     2.04G  /var/lib
-blahaj/NixOS/var/log           284K   296G      284K  /var/log
-```
+
+`home` and `var/lib` should be mounted and inherit `true` from `blahaj`. An
+interval-specific property such as `com.sun:auto-snapshot:daily` takes precedence
+when set. After the first timer fires, check for a fresh snapshot of each dataset.

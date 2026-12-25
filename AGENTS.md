@@ -11,7 +11,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   `.tack/pins.lock.json`; `.tack/default.nix` is the generated resolver. Use
   `tack update`, `tack update <group|pin>`, `tack look`, `tack tree`, and
   `tack dedup`; the CLI is installed via `programs.tack.enable`. Pins are
-  grouped into `core`, `desktop`, and `services`; `[all_follow]` keeps shared
+  grouped into `core`, `desktop`, `services`, and `packages`; `[all_follow]` keeps shared
   flake dependencies on our pins.
 - `nixpkgs` tracks upstream `NixOS/nixpkgs` (`master`) and
   `home-manager` tracks `nix-community/home-manager` (`master`) with vendored
@@ -22,19 +22,25 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   `inputs.niri.packages.${system}.niri`); `fetch` pins expose raw source trees.
 - Dendritic layout under `modules/` (every `.nix` file is auto-imported;
   never use `default.nix` import-lists or `../` parent hops):
-  - `modules/den/`: Den setup, nixpkgs overlays, package outputs, and
-    formatting.
+  - `modules/den/`: Den setup, package outputs, checks, and formatting.
   - `modules/core/`: `den.aspects.core` (`nixos` base), included by every host
     via `den.schema.host.includes`.
   - `modules/desktop/`: `den.aspects.desktop` (`nixos` + `homeManager`),
-    session-agnostic graphical environment, desktop apps, and stylix theme.
+    session-agnostic universal graphical environment, baseline desktop apps,
+    and stylix theme.
   - `modules/niri/`: `den.aspects.niri` (`nixos` + `homeManager`).
-  - `modules/mixins/`: reusable hardware/role aspects (`baremetal`, `gaming`,
-    `intel`, `laptop`, `mdns`, `networkmanager`, `ryzen`, `secureboot`,
-    `server`, `telemetry`, `tower`, `tpm20`, `virtualisation`, `vm`, `www`).
-  - `modules/users/`: `den.aspects.nat` (`user` + base `homeManager`), using
-    `den.batteries.host-aspects` so any aspect included by a host forwards its
-    `homeManager` config to `nat`.
+  - `modules/mixins/`: reusable hardware/role aspects (`baremetal`, `ethereum`,
+    `gaming`, `intel`, `laptop`, `mdns`, `networkmanager`, `ryzen`,
+    `secureboot`, `server`, `telemetry`, `tower`, `tpm20`, `virtualisation`,
+    `vm`, `www`).
+  - `modules/users/`: `den.aspects.user` (universal `homeManager` defaults),
+    `modules/users/nat/nat.nix` (`den.aspects.nat`), and
+    `modules/users/nat/desktop/` (`den.aspects.nat.desktop`, auto-included on
+    desktop hosts via `policy.when` + `hasAspect`). `den.schema.user.includes`
+    attaches `define-user` and `host-aspects` to every user so any host
+    aspect's `homeManager` config forwards automatically. The reverse direction
+    uses `den.batteries.user-aspects` on the host schema for user-owned `nixos`
+    settings such as `nat`'s boot-only Downloads cleanup.
   - `modules/hosts/<host>/`: host declarations, `includes`, and host-owned
     `nixos` / `homeManager` modules. `inputs` and `root` are passed at the
     top-level dendritic module header (`{ inputs, root, ... }:`).
@@ -51,7 +57,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 - Sessions are separate aspects and are not included by `desktop`:
   `modules/niri` (`den.aspects.niri`, combining `nixos` and `homeManager`).
   `modules/desktop/stylix.nix` holds the stylix base config (scheme, cursor,
-  icons, enabled targets), while `modules/niri/compositor.nix` imports
+  icons, enabled targets), while `modules/niri/niri.nix` imports
   niri-flake's stylix target to paint niri decorations.
 - The niri config is generated from `programs.niri.settings`
   (niri-flake's home-manager module, `inputs.niri-flake.homeModules.config`)
@@ -59,23 +65,25 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 - niri accepts a single `binds` node in the whole generated config, so all
   keymaps live in `modules/niri/hotkeys.nix` even when the bind belongs
   to another component (ashell IPC keys, the hyprlock bind).
-- Per-component `window-rule` blocks are appended from their own files.
+- Niri component `window-rule` blocks (`launcher`, `polkit`, `tui`) are
+  appended from their own files; general app rules live in
+  `modules/niri/niri.nix`.
 
 ## Theme
 
 - Everything comes from stylix (`modules/desktop/stylix.nix`): the
   vendored `moss-grey` base16 scheme, fonts, cursor, icons, and
-  `autoEnable = true` with explicit `enable = false` for gnome (dconf owned
-  by `dconf.nix`), mangohud (manual interpolation), and wpaperd (directory
-  cycling).
+  `autoEnable = true` with explicit `enable = false` for gnome (no GNOME
+  Shell), river (unused), mangohud (manual interpolation), and wpaperd
+  (directory cycling).
 - Reference `config.lib.stylix.colors` (`.withHashtag` when the consumer wants
   `#rrggbb` strings) and `config.stylix.fonts.*`.
 - Do not hardcode UI colors, font names, radii, blur or opacity in a home
   module. Package names such as the icon theme (`oxygen`) are not colors and
   may be written literally.
 - Theme consuming configs: ashell, bluetuith, wifitui, raffi, hyprtoolkit,
-  ghostty, halloy, k9s, mangohud, notepad-next, opencode, qt6ct, schizofox,
-  telegram, vencord, niri via niri-flake, and GTK/dconf settings.
+  ghostty, halloy, k9s, mangohud, notepad-next, opencode, qt6ct, rmpc,
+  schizofox, telegram, vesktop, niri via niri-flake, and GTK settings.
 
 ## Commands
 
@@ -85,10 +93,6 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   ```
 - Build a package with the same pattern, ending at
   `n.packages.x86_64-linux.<name>`, or `nix build -f . packages.x86_64-linux.<name>`.
-- If the pinned set is uncached, test packages against registry nixpkgs:
-  ```sh
-  nix build --impure --expr 'let p = import (builtins.getFlake "nixpkgs") {}; in p.callPackage ./packages/<name> {}'
-  ```
 - Build a host with `nixos-rebuild build --file . -A nixosConfigurations.<host>`.
 - Format with treefmt: `nix run --impure -f . formatter.x86_64-linux -- --ci`
   (config in `modules/den/formatting.nix`, also exposed as `checks.x86_64-linux.formatting`).
@@ -110,18 +114,21 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 
 ## Packages
 
-- Pin external package sources in `.tack/pins.toml` under `[groups.packages]`
-  (`fetch_mode = "build"`, so sources stay lazy until build time) and pass
-  them via `packageArgs` in `modules/den/packages.nix`.
+- Pin external sources under `[inputs.packages]` in `.tack/pins.toml`.
+  `[groups.packages]` defaults to `type = "fetch"`; use `fetch_mode = "build"`
+  for lazy trees or `type = "fixed"` for archives and files. `modules/den/packages.nix`
+  exposes `inputs` and `colors` in the package scope so each package takes what it needs.
 
 ## Checks
 
-- `nix run --impure -f . formatter.x86_64-linux -- --ci` covers `nixfmt`,
-  `deadnix`, `statix`, `ruff-format`, and `shellcheck`; `git diff --check`.
+- `nix build --no-link -f . checks.x86_64-linux` runs formatting and tests for
+  cpp-mcp, Grafana dashboards, MiniDLNA and Swift backups. Also run
+  `git diff --check`.
 - `nixfmt --check -s` and `ruff format --check` for standalone checks; Nix
   cleanup with `statix fix .`, `deadnix -e .`, and `nixfmt -s .` (exclude
   `.tack/` since it is generated).
 - Evaluate the affected host. Full builds only when the pinned nixpkgs is cached.
+- Check duplicate NixOS definitions with `./scripts/check-redundant-options.sh [host]`.
 - Do not eval every host by default: evaluate `djungelskog` only, and add another
   host only when the change touches it, since each eval costs about 25s.
 
@@ -130,13 +137,13 @@ Project-specific guidance. The global `AGENTS.md` still applies.
 - One logical change per commit; if a file carries unrelated edits, stage
   them separately instead of bundling.
 - Prefix the subject with the repo-relative path that changed:
-  `modules/home/niri/idle: use the running niri cli`,
-  `hosts/djungelskog: drop the keyd remap`, `AGENTS.md: describe ...`.
+  `modules/niri/idle: use the running niri cli`,
+  `modules/hosts/djungelskog: drop the keyd remap`, `AGENTS.md: describe ...`.
   Never use a bare file or module basename such as `niri/idle:` or
   `opencode:`.
 - When a change spans several files in one tree, name the shared directory
-  (`modules/home: theme everything through stylix`); for parallel trees use
-  brace shorthand (`modules/{nixos,home}/gnome: drop the GNOME session`).
+  (`modules/desktop: theme everything through stylix`); for parallel trees use
+  brace shorthand (`modules/{desktop,users/nat}: split personal desktop apps`).
 - Subject is lowercase and imperative, no trailing period, no changelog
   phrasing; the why and the detail belong in the body.
 - End with `Assisted-by: harness:modelslug`; wrap bodies at 72 columns.
