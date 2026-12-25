@@ -11,11 +11,11 @@
   meson,
   bear,
   runCommandLocal,
-  src,
+  inputs,
   ...
 }:
 let
-  # found through PATH by the tool subprocesses; session tools still win
+  # keep gcc as the fallback and use clang tools from the project's dev shell
   runtimeTools = [
     gcc
     gnumake
@@ -24,8 +24,6 @@ let
     xmake
     meson
     bear
-    llvmPackages.libcxxClang
-    llvmPackages.clang-tools
   ];
 in
 runCommandLocal "cpp-mcp"
@@ -41,12 +39,15 @@ runCommandLocal "cpp-mcp"
   }
   ''
     mkdir -p $out/lib/cpp-mcp
-    cp -r ${src}/dist ${src}/LICENSE $out/lib/cpp-mcp/
-    # the bundled check hardcodes /usr/include; point it at the nix libc++
-    substituteInPlace $out/lib/cpp-mcp/dist/index.js \
-      --replace-fail '/usr/include/c++/v1/iostream' '${llvmPackages.libcxx.dev}/include/c++/v1/iostream'
+    cp -r --no-preserve=mode ${inputs.cpp-mcp-src}/{dist,LICENSE} $out/lib/cpp-mcp/
+    patch -p1 -d $out/lib/cpp-mcp < ${./module-toolchain.patch}
     makeWrapper ${lib.getExe nodejs} $out/bin/cpp-mcp \
       --add-flags $out/lib/cpp-mcp/dist/index.js \
       --suffix PATH : ${lib.makeBinPath runtimeTools} \
       --suffix LIBRARY_PATH : ${llvmPackages.libcxx}/lib
+
+    $out/bin/cpp-mcp module-toolchain --json | ${lib.getExe nodejs} -e '
+      const { host, recommended } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      require("node:assert")(host.gcc.stdModule && host.libcxx === false && recommended === "gcc-native");
+    '
   ''

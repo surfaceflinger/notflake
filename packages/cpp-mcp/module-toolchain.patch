@@ -1,0 +1,55 @@
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -130253,6 +130253,2 @@
+ var execFileAsync6 = promisify6(execFile6);
+-var DEFAULT_LIBCXX_CANDIDATES = [
+-  "/usr/include/c++/v1/iostream",
+-  "/usr/local/include/c++/v1/iostream"
+-];
+ function parseToolVersion(output) {
+@@ -130280,15 +130276,17 @@ async function checkModuleToolchain(options = {}, deps = {}) {
+   const exists = deps.exists ?? existsSync12;
+-  const [clangProbe, gccProbe, clangdProbe] = await Promise.all([
++  const [clangProbe, gccProbe, clangdProbe, headers, manifest] = await Promise.all([
+     probe("clang++", ["--version"]),
+     probe("g++", ["--version"]),
+-    probe("clangd", ["--version"])
++    probe("clangd", ["--version"]),
++    probe("clang++", ["-std=c++23", "-xc++", "-E", "-dM", "-include", "version", "/dev/null"]),
++    probe("g++", ["-print-file-name=libstdc++.modules.json"])
+   ]);
+   const clangVersion = clangProbe.available ? parseToolVersion(clangProbe.output) : undefined;
+   const gccVersion = gccProbe.available ? parseToolVersion(gccProbe.output) : undefined;
+   const clangdVersion = clangdProbe.available ? parseToolVersion(clangdProbe.output) : undefined;
+-  const candidates = [...DEFAULT_LIBCXX_CANDIDATES, ...options.libcxxIncludeCandidates ?? []];
+-  const libcxx = candidates.some((candidate) => exists(candidate));
++  const libcxx = headers.output.includes("#define _LIBCPP_VERSION ");
+   const gccMajor = majorOf(gccVersion);
+-  const gccStdModule = gccMajor !== undefined && ["/usr/include/c++", "/usr/local/include/c++"].some((base) => exists(`${base}/${gccMajor}/bits/std.cc`));
+-  const gccFourteenPlus = gccMajor !== undefined && gccMajor >= 14;
++  const modulePath = manifest.output.trim();
++  const gccStdModule = modulePath.startsWith("/") && exists(modulePath);
++  const gccViable = gccMajor >= 14 && gccStdModule;
+   const clangViable = clangProbe.available && libcxx;
+@@ -130305,4 +130303,4 @@
+       label: "GCC 14+ native `import std;`",
+-      viable: gccFourteenPlus,
+-      reason: !gccProbe.available ? "g++ is not on PATH." : gccFourteenPlus ? `g++ ${gccVersion} can build the std module${gccStdModule ? " (bits/std.cc present)" : ""}, but clangd cannot read GCC's .gcm BMIs.` : `g++ ${gccVersion} is older than 14, which is the baseline for the std module.`,
++      viable: gccViable,
++      reason: !gccProbe.available ? "g++ is not on PATH." : gccViable ? `g++ ${gccVersion} provides the std module, but clangd cannot read GCC's .gcm BMIs.` : "Requires GCC 14+ and the libstdc++ module manifest.",
+       requirements: ["g++ 14+", "c++23", "compiler-aware IDE/tooling (clangd won't read .gcm)"]
+@@ -130318,10 +130316,10 @@
+-  const recommended = clangViable ? "clang-libc++" : gccFourteenPlus ? "gcc-native" : "hybrid";
++  const recommended = clangViable ? "clang-libc++" : gccViable ? "gcc-native" : "hybrid";
+   const notes = [];
+-  if (gccFourteenPlus && clangProbe.available && !libcxx) {
++  if (gccViable && clangProbe.available && !libcxx) {
+     notes.push("GCC can build `import std;` but clangd/clang cannot read GCC `.gcm` BMIs: expect `module_not_found` in the editor even when the build succeeds. Install libc++ (libc++-dev) if you want clangd and the build to agree.");
+   }
+-  if (!gccFourteenPlus && !clangViable) {
++  if (!gccViable && !clangViable) {
+     notes.push("No std-module-capable toolchain detected. Use `#include` (or `import` for your own modules only) until you install GCC 14+ or Clang + libc++.");
+   }
+-  if (clangdProbe.available && recommended === "clang-libc++") {
++  if (clangdVersion && clangdVersion === clangVersion && recommended === "clang-libc++") {
+     notes.push(`clangd ${clangdVersion} matches the Clang toolchain, so module navigation stays consistent.`);
