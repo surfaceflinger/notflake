@@ -1,0 +1,10 @@
+--- a/upnpevents.c
++++ b/upnpevents.c
+@@ -196 +196,6 @@ upnpevents_removeSubscriber(const char * sid, int sidlen)
+-				sub->notify->sub = NULL;
++				struct upnp_event_notify *obj = sub->notify;
++				/* shutdown tears down the event loop before removing subscribers */
++				if (!quitting && obj->state != EFinished && obj->state != EError)
++					event_module.del(&obj->ev, EV_FLAG_CLOSING);
++				obj->state = EFinished;
++				obj->sub = NULL;
