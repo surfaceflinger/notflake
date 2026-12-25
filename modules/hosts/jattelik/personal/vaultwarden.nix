@@ -7,6 +7,7 @@
     in
     {
       age.secrets.vaultwarden.file = root + "/secrets/vaultwarden.age";
+      systemd.services.vaultwarden.restartTriggers = [ config.age.secrets.vaultwarden.file ];
 
       services.vaultwarden = {
         enable = true;
@@ -44,7 +45,9 @@
             -Last-Modified
           }
 
-          reverse_proxy [::1]:${toString port} { header_up X-Real-IP {remote_host} }
+          reverse_proxy [::1]:${toString port} {
+            header_up X-Real-IP {remote_host}
+          }
         '';
       };
     };

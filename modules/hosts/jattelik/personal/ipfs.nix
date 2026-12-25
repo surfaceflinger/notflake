@@ -5,7 +5,6 @@
 
     services.kubo = {
       enable = true;
-      localDiscovery = false;
       enableGC = true;
       settings = {
         Datastore = {

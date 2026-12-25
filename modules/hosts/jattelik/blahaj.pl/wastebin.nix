@@ -7,6 +7,7 @@
     in
     {
       age.secrets.wastebin.file = root + "/secrets/wastebin.age";
+      systemd.services.wastebin.restartTriggers = [ config.age.secrets.wastebin.file ];
 
       services.wastebin = {
         enable = true;

@@ -13,17 +13,12 @@
           inherit host port account-domain;
           advanced-rate-limit-requests = 1000;
           bind-address = "::1";
-          db-type = "sqlite";
           metrics-enabled = true;
           statuses-cleanup-remote-older-than = "6 months";
         };
       };
 
-      systemd.services.gotosocial.serviceConfig.Environment = [
-        "OTEL_EXPORTER_PROMETHEUS_PORT=${metricsPort}"
-        "OTEL_METRICS_EXPORTER=prometheus"
-        "OTEL_METRICS_PRODUCERS=prometheus"
-      ];
+      systemd.services.gotosocial.environment.OTEL_EXPORTER_PROMETHEUS_PORT = metricsPort;
 
       services.caddy.virtualHosts."${account-domain}".extraConfig = ''
         redir /.well-known/host-meta* https://${host}{uri} permanent
@@ -36,10 +31,12 @@
         extraConfig = ''
           import common
 
-          handle_path /metrics { respond 404; }
+          respond /metrics 404
 
           encode zstd gzip
-          reverse_proxy * http://[::1]:${toString port} { flush_interval -1 }
+          reverse_proxy * http://[::1]:${toString port} {
+            flush_interval -1
+          }
         '';
       };
 

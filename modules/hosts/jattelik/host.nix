@@ -3,10 +3,10 @@
 
   den.aspects.jattelik = {
     includes = [
+      den.aspects.server
       den.aspects.telemetry
       den.aspects.vm
       den.aspects.www
-      den.aspects.server
     ];
 
     nixos = { pkgs, ... }: {
