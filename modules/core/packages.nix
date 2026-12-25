@@ -1,25 +1,20 @@
 {
   den.aspects.core.nixos = { config, pkgs, ... }: {
-    programs.tack.enable = true;
-
     environment.systemPackages = with pkgs; [
       # cli/tui tools
       _7zz
       abduco
       aria2
       bat
-      deadnix
       file
       jaq
       lurk
       magic-wormhole-rs
       ncdu
-      nixfmt
       pv
       rage
       ripgrep
-      shellcheck
-      statix
+      rom
       tealdeer
       tre-command
       uutils-acl
@@ -27,9 +22,9 @@
       uutils-findutils
       uutils-login
       uutils-util-linux
-      (writeScriptBin "7z" ''exec 7zz "$@"'')
-      (writeScriptBin "jq" ''exec jaq "$@"'')
-      (writeScriptBin "yq" ''exec jaq --from yaml --to yaml "$@"'')
+      (writeShellScriptBin "7z" ''exec ${lib.getExe _7zz} "$@"'')
+      (writeShellScriptBin "jq" ''exec ${lib.getExe jaq} "$@"'')
+      (writeShellScriptBin "yq" ''exec ${lib.getExe jaq} --from yaml --to yaml "$@"'')
 
       # system utilities
       bottom

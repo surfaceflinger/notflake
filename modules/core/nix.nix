@@ -1,41 +1,51 @@
 { inputs, ... }: {
-  den.aspects.core.nixos = { lib, pkgs, ... }: {
-    imports = [ "${inputs.srvos}/shared/mixins/trusted-nix-caches.nix" ];
-
-    nix = {
-      channel.enable = false;
+  den.aspects.core.nixos =
+    { lib, pkgs, ... }:
+    let
       nixPath = [ "nixpkgs=/run/current-system/nixpkgs" ];
-      package = pkgs.nixVersions.latest;
-      registry.nixpkgs.to = {
-        type = "path";
-        path = inputs.nixpkgs.outPath;
+    in
+    {
+      imports = [
+        "${inputs.srvos}/shared/mixins/trusted-nix-caches.nix"
+        inputs.nix-index-database.nixosModules.nix-index
+      ];
+
+      programs.tack.enable = true;
+
+      # the full database costs ~180 MiB
+      programs.nix-index.package =
+        inputs.nix-index-database.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db;
+
+      nix = {
+        inherit nixPath;
+        channel.enable = false;
+        package = pkgs.nixVersions.latest;
+        settings = {
+          allowed-users = [ "@users" ];
+          auto-allocate-uids = true;
+          nix-path = nixPath;
+          use-cgroups = true;
+          use-xdg-base-directories = true;
+          http3 = true;
+          experimental-features = lib.mkForce [
+            "auto-allocate-uids"
+            "cgroups"
+            "flakes"
+            "nix-command"
+            "pipe-operators"
+          ];
+        };
+        gc = {
+          automatic = true;
+          dates = "weekly";
+          options = "--delete-older-than 7d";
+        };
       };
-      settings = {
-        allowed-users = [ "@users" ];
-        auto-allocate-uids = true;
-        nix-path = lib.mkForce [ "nixpkgs=/run/current-system/nixpkgs" ];
-        use-cgroups = true;
-        use-xdg-base-directories = true;
-        http3 = true;
-        experimental-features = lib.mkForce [
-          "auto-allocate-uids"
-          "cgroups"
-          "flakes"
-          "nix-command"
-          "pipe-operators"
-        ];
-      };
-      gc = {
-        automatic = true;
-        dates = "weekly";
-        options = "--delete-older-than 7d";
-      };
+
+      system.systemBuilderCommands = ''
+        ln -s "${inputs.nixpkgs.outPath}" "$out/nixpkgs"
+      '';
+
+      system.stateVersion = "26.11";
     };
-
-    system.systemBuilderCommands = ''
-      ln -s "${inputs.nixpkgs.outPath}" "$out/nixpkgs"
-    '';
-
-    system.stateVersion = "26.11";
-  };
 }

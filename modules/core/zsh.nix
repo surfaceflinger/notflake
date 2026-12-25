@@ -11,6 +11,7 @@
 
       programs.zsh = {
         enable = true;
+        enableLsColors = false;
         histFile = "$HOME/.config/zsh/history";
         histSize = 999999999;
         syntaxHighlighting.enable = true;
@@ -40,8 +41,8 @@
           pstree = "${lib.getExe procs} --tree";
           scpi = "${lib.getExe' openssh "scp"} -o IdentitiesOnly=yes";
           sshi = "${lib.getExe' openssh "ssh"} -o IdentitiesOnly=yes";
-          traceroute = "${lib.getExe' trippy "trip"} -m pretty";
-          traceroute6 = "${lib.getExe' trippy "trip"} -6 -m pretty";
+          traceroute = "trip -m pretty";
+          traceroute6 = "trip -6 -m pretty";
           tree = lib.getExe tre-command;
           whois = lib.getExe rdap;
         };
@@ -62,9 +63,8 @@
           }
         '';
         shellInit = ''
-          # home-manager exports its session variables here, not through /etc/profile
-          [[ -r "/etc/profiles/per-user/$USER/etc/profile.d/hm-session-vars.sh" ]] \
-            && . "/etc/profiles/per-user/$USER/etc/profile.d/hm-session-vars.sh"
+          # home-manager exports its session variables through ~/.profile, not /etc/profile
+          [[ -r "$HOME/.profile" ]] && . "$HOME/.profile"
 
           [[ -e "$HOME/.config/zsh/history" ]] || {
               mkdir -p "$HOME/.config/zsh" && touch "$HOME/.config/zsh/history"
@@ -73,7 +73,12 @@
           export LS_COLORS=$(<${lsColors})
         '';
         promptInit = ''
-          stty stop undef # no ctrl-s freeze
+          if [[ -t 0 && -t 1 ]]; then
+              stty stop undef # no ctrl-s freeze
+              preexec() { print -n '\e[5 q'; } # beam cursor
+              preexec
+          fi
+
           zstyle ':completion:*' menu select
           zstyle ':completion:*' list-colors ''${(s.:.)LS_COLORS}
 
@@ -83,15 +88,7 @@
           zstyle ':vcs_info:git:*' unstagedstr '%F{red}*%f'
           zstyle ':vcs_info:git:*' formats '%F{green}🌸 %b%c%u%F{green}%f '
 
-          # only the awsume segment + vcs_info change per-prompt
-          precmd() {
-              if [[ -n "$AWSUME_PROFILE" ]]; then
-                  awsume_info="%F{blue}☁️  $AWSUME_PROFILE%f "
-              else
-                  awsume_info=""
-              fi
-              vcs_info
-          }
+          precmd() { vcs_info; }
 
           () {
               local userhost_color prompt_symbol
@@ -103,14 +100,11 @@
 
               case $TERM in
               xterm*)
-                  PS1="''${userhost_color}%n@%m %f[%F{cyan}%~%f] \''${vcs_info_msg_0_}\''${awsume_info}%(?..%F{red}✗ %?%f )''${prompt_symbol} " ;;
+                  PS1="''${userhost_color}%n@%m %f[%F{cyan}%~%f] \''${vcs_info_msg_0_}%(?..%F{red}✗ %?%f )''${prompt_symbol} " ;;
               *)
-                  PS1=$(print -n "''${userhost_color}%n@%m %f[%F{cyan}%~%f] %(?..[%?] )%# " | tr -cd '[:print:]') ;;
+                  PS1="''${userhost_color}%n@%m %f[%F{cyan}%~%f] %(?..[%?] )%# " ;;
               esac
           }
-
-          print -n '\e[5 q' # beam cursor
-          preexec() { print -n '\e[5 q' ;}
         '';
       };
     };

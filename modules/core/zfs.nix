@@ -1,9 +1,6 @@
 {
   den.aspects.core.nixos = {
-    boot = {
-      supportedFilesystems = [ "zfs" ];
-      zfs.forceImportRoot = true;
-    };
+    boot.zfs.forceImportRoot = true;
 
     services.zfs.autoSnapshot = {
       enable = true;
