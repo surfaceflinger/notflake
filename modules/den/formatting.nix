@@ -8,8 +8,8 @@
 }:
 let
   treefmtFor =
-    system:
-    inputs.treefmt-nix.lib.evalModule (import inputs.nixpkgs { inherit system; }) {
+    pkgs:
+    inputs.treefmt-nix.lib.evalModule pkgs {
       projectRootFile = "default.nix";
       programs = {
         nixfmt = {
@@ -23,20 +23,30 @@ let
       };
       settings.excludes = [ ".tack/**" ];
     };
-  src = builtins.path {
-    path = root;
-    filter = path: _: builtins.baseNameOf path != ".git";
+  src = lib.fileset.toSource {
+    inherit root;
+    fileset =
+      lib.fileset.fileFilter (
+        file:
+        file.type == "regular"
+        && lib.any file.hasExt [
+          "nix"
+          "py"
+          "pyi"
+          "sh"
+          "bash"
+        ]
+      ) root
+      |> (fs: lib.fileset.difference fs (root + "/.tack"));
   };
 in
 {
-  imports = [ inputs.den.flakeOutputs.checks ];
-
   flake.formatter = lib.genAttrs config.den.systems (
-    system: (treefmtFor system).config.build.wrapper
+    system: (treefmtFor inputs.nixpkgs.legacyPackages.${system}).config.build.wrapper
   );
 
   den.aspects.formatting.checks = { pkgs, ... }: {
-    formatting = (treefmtFor pkgs.stdenv.hostPlatform.system).config.build.check src;
+    formatting = (treefmtFor pkgs).config.build.check src;
   };
   den.schema.flake-system.includes = [ den.aspects.formatting ];
 }
