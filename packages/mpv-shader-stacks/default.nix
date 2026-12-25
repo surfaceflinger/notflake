@@ -42,8 +42,8 @@ let
       (mkStack "soft" "B" [ "Restore_CNN_Soft_${restore}" "Upscale_CNN_x2_${restore}" ] [ ])
       (mkStack "denoise" "C" [ "Upscale_Denoise_CNN_x2_${restore}" ] [ ])
       (mkStack "double sharp" "A+A"
-        [ "Restore_CNN_${restore}" "Upscale_CNN_x2_${restore}" "Restore_CNN_${small}" ]
-        [ ]
+        [ "Restore_CNN_${restore}" "Upscale_CNN_x2_${restore}" ]
+        [ "Restore_CNN_${small}" ]
       )
       (mkStack "double soft" "B+B"
         [ "Restore_CNN_Soft_${restore}" "Upscale_CNN_x2_${restore}" ]
@@ -51,61 +51,6 @@ let
       )
       (mkStack "denoise+sharp" "C+A" [ "Upscale_Denoise_CNN_x2_${restore}" ] [ "Restore_CNN_${small}" ])
     ];
-
-  cunnyTiers = [
-    {
-      tier = "8x32";
-      label = "max";
-      recommendation = "high end";
-      variants = [ "DS" ];
-    }
-    {
-      tier = "4x32";
-      label = "ultra";
-      recommendation = "high end";
-    }
-    {
-      tier = "4x24";
-      label = "high";
-      recommendation = "high-mid";
-    }
-    {
-      tier = "4x16";
-      label = "medium";
-      recommendation = "mid";
-    }
-    {
-      tier = "4x12";
-      label = "light";
-      recommendation = "low-mid";
-    }
-    {
-      tier = "3x12";
-      label = "lighter";
-      recommendation = "low";
-    }
-    {
-      tier = "2x12";
-      label = "minimal";
-      recommendation = "low";
-    }
-    {
-      tier = "fast";
-      label = "fast";
-      recommendation = "very low";
-    }
-    {
-      tier = "faster";
-      label = "faster";
-      recommendation = "very low";
-    }
-    {
-      tier = "veryfast";
-      label = "fastest";
-      recommendation = "potato";
-      variants = [ "SOFT" ];
-    }
-  ];
 
   cunnyVariant = variant: if variant == "DS" then "detail" else "soft";
 
@@ -117,28 +62,36 @@ let
   ];
 
   cunnyStacks =
-    cunnyTiers
-    |> lib.concatMap (
-      {
-        tier,
-        label,
-        recommendation,
-        variants ? [
-          "DS"
-          "SOFT"
-        ],
-      }:
-      map (
-        variant:
-        let
-          mark = "${tier} ${variant}" |> recommendedMarker cunnyRecommended;
-        in
-        {
-          name = "CuNNy ${label} ${cunnyVariant variant} (${tier} ${variant}) (${recommendation})${mark}";
-          shaders = [ (cunnyShader "${lib.toLower variant}/CuNNy-${tier}-${variant}") ];
-        }
-      ) variants
-    );
+    let
+      both = [
+        "DS"
+        "SOFT"
+      ];
+      mkTier =
+        tier: label: recommendation: variants:
+        map (
+          variant:
+          let
+            mark = "${tier} ${variant}" |> recommendedMarker cunnyRecommended;
+          in
+          {
+            name = "CuNNy ${label} ${cunnyVariant variant} (${tier} ${variant}) (${recommendation})${mark}";
+            shaders = [ (cunnyShader "${lib.toLower variant}/CuNNy-${tier}-${variant}") ];
+          }
+        ) variants;
+    in
+    lib.concatLists [
+      (mkTier "8x32" "max" "high end" [ "DS" ])
+      (mkTier "4x32" "ultra" "high end" both)
+      (mkTier "4x24" "high" "high-mid" both)
+      (mkTier "4x16" "medium" "mid" both)
+      (mkTier "4x12" "light" "low-mid" both)
+      (mkTier "3x12" "lighter" "low" both)
+      (mkTier "2x12" "minimal" "low" both)
+      (mkTier "fast" "fast" "very low" both)
+      (mkTier "faster" "faster" "very low" both)
+      (mkTier "veryfast" "fastest" "potato" [ "SOFT" ])
+    ];
 
   stacks = anime4kStacks "HQ" "VL" "M" ++ anime4kStacks "Fast" "M" "S" ++ cunnyStacks;
 in

@@ -2,12 +2,12 @@
   coreutils,
   gawk,
   imagemagick,
+  inputs,
   lib,
   runCommandLocal,
   stdenvNoCC,
   writeText,
   xcur2png,
-  xcursor2svg,
 }:
 let
   src = runCommandLocal "shiina-mayuris-pixel-cursor.tar.xz" { } ''
@@ -36,7 +36,7 @@ stdenvNoCC.mkDerivation {
     mv shiina-mayuris-pixel-cursor shiina-mayuri-cursor
     cp -R shiina-mayuri-cursor $out/share/icons/
 
-    bash ${xcursor2svg}/xcursor2svg.sh --res 64 -n $out/share/icons/shiina-mayuri-cursor
+    bash ${inputs.xcursor2svg}/xcursor2svg.sh --res 64 -n $out/share/icons/shiina-mayuri-cursor
     # librsvg smooths embedded bitmaps unless told not to; 64 is an exact
     # multiple of the 32px pixel art
     find shiina-mayuri-cursor-svg-64x64/cursors_scalable -name '*.svg' -exec sed -i 's|<image |<image image-rendering="pixelated" |' {} +

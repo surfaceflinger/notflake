@@ -83,7 +83,7 @@ let
       # nemochonk sparse attention path
       (fetchpatch {
         name = "llama-pr-35176.patch";
-        url = "https://github.com/ggml-org/llama.cpp/pull/35176.patch";
+        url = "https://github.com/ggml-org/llama.cpp/commit/8874766a40dc6cb2f4a28335419fae83ec15d404.patch";
         hash = "sha256-5LBGmDH3SO3/adEhDEi5cGCqc/zfA6LKu7qkSPTisds=";
       })
       # vulkan moe/bf16 matmul fixes
@@ -97,21 +97,16 @@ let
       # vulkan long-context rope range reduction
       (fetchpatch {
         name = "llama-pr-35234.patch";
-        url = "https://github.com/ggml-org/llama.cpp/pull/35234.patch";
+        url = "https://github.com/ggml-org/llama.cpp/commit/ccfdc9ebbf5682918a79fc98d6b30067df3e3a12.patch";
         hash = "sha256-i+12ItD1dyycfjo1HGePtjKqLnG/p4lvN0OtoSaClRA=";
       })
     ];
   };
 
-  uiSrc = runCommandLocal "bigmoeonedge-ui-src" { } ''
-    mkdir -p $out
-    cp -r ${src}/ui/. $out/
-  '';
-
   ui = buildNpmPackage {
     pname = "bigmoeonedge-ui";
     inherit version;
-    src = uiSrc;
+    src = "${src}/ui";
     npmDepsHash = "sha256-tzBkLfppx4AUohI6Yj+OiA704ozqxI7f+4IwbS34ysY=";
     installPhase = ''
       runHook preInstall
@@ -147,13 +142,8 @@ stdenv.mkDerivation {
   cmakeFlags = [
     "-DBMOE_BUILD_TESTS=OFF"
     "-DBMOE_BUILD_DESKTOP=OFF"
-    "-DBMOE_BUILD_CLI=ON"
-    "-DBMOE_BUILD_SERVER=ON"
-    "-DBMOE_BACKEND_MODULES=ON"
     "-DGGML_VULKAN=ON"
     "-DGGML_VULKAN_SHADERC_SOURCE_DIR=${shadercSrc}"
-    "-DGGML_HIP=OFF"
-    "-DGGML_CUDA=OFF"
   ];
 
   installPhase = ''

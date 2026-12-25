@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Render the Catppuccin Mocha Telegram theme with base16 colors."""
 
 import json
@@ -11,9 +10,9 @@ import zlib
 # catppuccin mocha color -> base16 slot
 MAP = {
     "11111b": "base00",  # crust
+    "181825": "base00",  # mantle
     "1e1e2e": "base00",  # base
-    "181825": "base01",  # mantle
-    "313244": "base02",  # surface0
+    "313244": "base01",  # surface0
     "45475a": "base02",  # surface1
     "585b70": "base03",  # surface2
     "6c7086": "base03",  # overlay0
@@ -55,7 +54,7 @@ def normalize(line):
 
 
 def solid_png(rgb, size=256):
-    row = b"\x00" + bytes(rgb) * size
+    row = b"\x00" + bytes.fromhex(rgb) * size
     raw = row * size
 
     def chunk(kind, data):
@@ -75,24 +74,16 @@ def solid_png(rgb, size=256):
     )
 
 
-def hexify(rgb):
-    return "".join(f"{channel:02X}" for channel in rgb)
-
-
 def main():
     source, output, palette_path = sys.argv[1:4]
     with open(palette_path, encoding="utf-8") as f:
-        palette = {
-            key: tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
-            for key, value in json.load(f).items()
-        }
-    accent = hexify(palette["base0D"])
+        palette = {key: value.upper() for key, value in json.load(f).items()}
 
     def replace(match):
         slot = MAP.get(match.group(1).lower())
         if slot is None:
             return match.group(0)
-        return "#" + hexify(palette[slot]) + (match.group(2) or "")
+        return "#" + palette[slot] + (match.group(2) or "")
 
     lines = []
     with open(source, encoding="utf-8") as f:
@@ -100,8 +91,9 @@ def main():
             if line.startswith(HEADER):
                 continue
             if line.startswith("ctpAccent:"):
-                line = f"ctpAccent: #{accent};\n"
-            lines.append(normalize(COLOR.sub(replace, line)))
+                lines.append(f"ctpAccent: #{palette['base0D']};\n")
+            else:
+                lines.append(normalize(COLOR.sub(replace, line)))
 
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as theme:
         theme.writestr("colors.tdesktop-theme", "".join(lines))

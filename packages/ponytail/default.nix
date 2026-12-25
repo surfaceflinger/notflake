@@ -1,19 +1,19 @@
 {
+  inputs,
   jaq,
   runCommandLocal,
-  src,
 }:
 runCommandLocal "ponytail"
   {
     passthru.antigravity = runCommandLocal "ponytail-plugin" { nativeBuildInputs = [ jaq ]; } ''
-      mkdir -p $out/rules
-      jaq '{name, version, description}' ${src}/gemini-extension.json > $out/plugin.json
-      cp ${src}/AGENTS.md $out/rules/AGENTS.md
-      cp -r ${src}/skills $out/skills
-      chmod -R u+w $out/skills
-      rm -f $out/skills/plugin.json
+      mkdir -p $out/{rules,skills}
+      jaq '{name, version, description}' ${inputs.ponytail}/gemini-extension.json > $out/plugin.json
+      cp ${inputs.ponytail}/AGENTS.md $out/rules/AGENTS.md
+      cp -r ${inputs.ponytail}/skills/*/ $out/skills/
     '';
   }
   ''
-    cp -r ${src} $out
+    mkdir -p $out/hooks
+    cp -r ${inputs.ponytail}/{.opencode,skills,AGENTS.md,package.json,LICENSE} $out/
+    cp ${inputs.ponytail}/hooks/ponytail-{config,instructions}.js $out/hooks/
   ''

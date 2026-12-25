@@ -1,5 +1,6 @@
-{ runCommandLocal, src }:
+{ inputs, runCommandLocal }:
 runCommandLocal "cunny" { } ''
-  mkdir -p $out/share/mpv-shaders
-  cp -r ${src}/mpv $out/share/mpv-shaders/CuNNy
+  for variant in ds soft; do
+    install -Dm444 -t "$out/share/mpv-shaders/CuNNy/$variant" ${inputs.cunny}/mpv/"$variant"/*.glsl
+  done
 ''

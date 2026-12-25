@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Rewrite NotepadNext lexer styles, editor defaults, and tab CSS with a base16 palette."""
 
 import colorsys
@@ -8,26 +7,16 @@ import sys
 from pathlib import Path
 
 
-def parse_palette(raw):
-    return {
-        name: tuple(int(value.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
-        for name, value in raw.items()
-    }
-
-
 def bgr(rgb):
-    r, g, b = rgb
-    return f"0x{b:02X}{g:02X}{r:02X}"
+    return f"0x{rgb[::-1].hex().upper()}"
 
 
 def abgr(rgb, alpha=0xFF):
-    r, g, b = rgb
-    return f"0x{alpha:02X}{b:02X}{g:02X}{r:02X}"
+    return f"0x{alpha:02X}{rgb[::-1].hex().upper()}"
 
 
 def css(rgb):
-    r, g, b = rgb
-    return f"#{r:02X}{g:02X}{b:02X}"
+    return f"#{rgb.hex().upper()}"
 
 
 def to_hsv(rgb):
@@ -67,7 +56,7 @@ def background(palette, rgb):
     if saturation < 0.12:
         return palette["base00"] if value > 0.85 else palette["base01"]
     tint = palette[hue_slot(hue)]
-    return tuple(
+    return bytes(
         round(0.75 * dark + 0.25 * light)
         for dark, light in zip(palette["base00"], tint)
     )
@@ -77,9 +66,8 @@ def rewrite_lua(text, attribute, convert, palette):
     pattern = re.compile("(" + attribute + r"\s*=\s*rgb\(0x)([0-9A-Fa-f]{6})(\))")
 
     def replace(match):
-        rgb = tuple(int(match.group(2)[i : i + 2], 16) for i in (0, 2, 4))
-        hex_value = "".join(f"{channel:02X}" for channel in convert(palette, rgb))
-        return match.group(1) + hex_value + match.group(3)
+        color = convert(palette, bytes.fromhex(match.group(2)))
+        return match.group(1) + color.hex().upper() + match.group(3)
 
     return pattern.sub(replace, text)
 
@@ -92,25 +80,31 @@ def replace_exact(path, replacements):
     path.write_text(text)
 
 
-def patch_editor_manager(path, p):
+def patch_editors(src, p):
+    def color(method, target, old, new):
+        return (
+            f"editor->{method}({target}, {old});",
+            f"editor->{method}({target}, {new});",
+        )
+
+    def element(name, old, rgb):
+        return color("setElementColour", f"SC_ELEMENT_{name}", old, abgr(rgb))
+
+    def style(name, old_fg, old_bg, fg, bg):
+        return [
+            color("styleSetFore", f"STYLE_{name}", old_fg, bgr(fg)),
+            color("styleSetBack", f"STYLE_{name}", old_bg, bgr(bg)),
+        ]
+
+    default = style("DEFAULT", "0x000000", "0xFFFFFF", p["base05"], p["base00"])
     replace_exact(
-        path,
+        src / "EditorManager.cpp",
         [
-            (
-                "editor->markerSetFore(i, 0xF3F3F3);",
-                f"editor->markerSetFore(i, {bgr(p['base00'])});",
-            ),
-            (
-                "editor->markerSetBack(i, 0x808080);",
-                f"editor->markerSetBack(i, {bgr(p['base03'])});",
-            ),
-            (
-                "editor->markerSetBackSelected(i, 0x0000FF);",
-                f"editor->markerSetBackSelected(i, {bgr(p['base0D'])});",
-            ),
-            (
-                "editor->markerSetBack(MARK_HIDELINESUNDERLINE, 0x77CC77);",
-                f"editor->markerSetBack(MARK_HIDELINESUNDERLINE, {bgr(p['base0B'])});",
+            color("markerSetFore", "i", "0xF3F3F3", bgr(p["base00"])),
+            color("markerSetBack", "i", "0x808080", bgr(p["base03"])),
+            color("markerSetBackSelected", "i", "0x0000FF", bgr(p["base0D"])),
+            color(
+                "markerSetBack", "MARK_HIDELINESUNDERLINE", "0x77CC77", bgr(p["base0B"])
             ),
             (
                 "editor->setEdgeColour(0x80FFFF);",
@@ -128,84 +122,19 @@ def patch_editor_manager(path, p):
                     ]
                 ),
             ),
-            (
-                "editor->setElementColour(SC_ELEMENT_CARET_LINE_BACK, 0xFFFFE8E8);",
-                f"editor->setElementColour(SC_ELEMENT_CARET_LINE_BACK, {abgr(p['base01'])});",
-            ),
-            (
-                "editor->setElementColour(SC_ELEMENT_WHITE_SPACE, 0xFFD0D0D0);",
-                f"editor->setElementColour(SC_ELEMENT_WHITE_SPACE, {abgr(p['base03'])});",
-            ),
-            (
-                "editor->setElementColour(SC_ELEMENT_FOLD_LINE, 0xFFA0A0A0);",
-                f"editor->setElementColour(SC_ELEMENT_FOLD_LINE, {abgr(p['base02'])});",
-            ),
-            (
-                "editor->setFoldMarginColour(true, 0xFFFFFF);",
-                f"editor->setFoldMarginColour(true, {bgr(p['base01'])});",
-            ),
-            (
-                "editor->setFoldMarginHiColour(true, 0xE9E9E9);",
-                f"editor->setFoldMarginHiColour(true, {bgr(p['base01'])});",
-            ),
-            (
-                "editor->styleSetFore(STYLE_DEFAULT, 0x000000);",
-                f"editor->styleSetFore(STYLE_DEFAULT, {bgr(p['base05'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_DEFAULT, 0xFFFFFF);",
-                f"editor->styleSetBack(STYLE_DEFAULT, {bgr(p['base00'])});",
-            ),
-            (
-                "editor->styleSetFore(STYLE_LINENUMBER, 0x808080);",
-                f"editor->styleSetFore(STYLE_LINENUMBER, {bgr(p['base03'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_LINENUMBER, 0xE4E4E4);",
-                f"editor->styleSetBack(STYLE_LINENUMBER, {bgr(p['base01'])});",
-            ),
-            (
-                "editor->styleSetFore(STYLE_BRACELIGHT, 0x0000FF);",
-                f"editor->styleSetFore(STYLE_BRACELIGHT, {bgr(p['base0D'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_BRACELIGHT, 0xFFFFFF);",
-                f"editor->styleSetBack(STYLE_BRACELIGHT, {bgr(p['base02'])});",
-            ),
-            (
-                "editor->styleSetFore(STYLE_BRACEBAD, 0x000080);",
-                f"editor->styleSetFore(STYLE_BRACEBAD, {bgr(p['base08'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_BRACEBAD, 0xFFFFFF);",
-                f"editor->styleSetBack(STYLE_BRACEBAD, {bgr(p['base02'])});",
-            ),
-            (
-                "editor->styleSetFore(STYLE_INDENTGUIDE, 0xC0C0C0);",
-                f"editor->styleSetFore(STYLE_INDENTGUIDE, {bgr(p['base02'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_INDENTGUIDE, 0xFFFFFF);",
-                f"editor->styleSetBack(STYLE_INDENTGUIDE, {bgr(p['base00'])});",
-            ),
+            element("CARET_LINE_BACK", "0xFFFFE8E8", p["base01"]),
+            element("WHITE_SPACE", "0xFFD0D0D0", p["base03"]),
+            element("FOLD_LINE", "0xFFA0A0A0", p["base02"]),
+            color("setFoldMarginColour", "true", "0xFFFFFF", bgr(p["base01"])),
+            color("setFoldMarginHiColour", "true", "0xE9E9E9", bgr(p["base01"])),
+            *default,
+            *style("LINENUMBER", "0x808080", "0xE4E4E4", p["base03"], p["base01"]),
+            *style("BRACELIGHT", "0x0000FF", "0xFFFFFF", p["base0D"], p["base02"]),
+            *style("BRACEBAD", "0x000080", "0xFFFFFF", p["base08"], p["base02"]),
+            *style("INDENTGUIDE", "0xC0C0C0", "0xFFFFFF", p["base02"], p["base00"]),
         ],
     )
-
-
-def patch_lua_console(path, p):
-    replace_exact(
-        path,
-        [
-            (
-                "editor->styleSetFore(STYLE_DEFAULT, 0x000000);",
-                f"editor->styleSetFore(STYLE_DEFAULT, {bgr(p['base05'])});",
-            ),
-            (
-                "editor->styleSetBack(STYLE_DEFAULT, 0xFFFFFF);",
-                f"editor->styleSetBack(STYLE_DEFAULT, {bgr(p['base00'])});",
-            ),
-        ],
-    )
+    replace_exact(src / "docks" / "LuaConsoleDock.cpp", default)
 
 
 def patch_stylesheet(path, p):
@@ -286,7 +215,8 @@ ads--CDockWidgetTab[activeTab="false"] QLabel {{
 
 
 def main():
-    palette = parse_palette(json.loads(Path(sys.argv[1]).read_text()))
+    colors = json.loads(Path(sys.argv[1]).read_text())
+    palette = {k: bytes.fromhex(v.removeprefix("#")) for k, v in colors.items()}
     src = Path(sys.argv[2])
 
     for path in (src / "languages").glob("*.lua"):
@@ -295,8 +225,7 @@ def main():
         patched = rewrite_lua(patched, "bgColor", background, palette)
         path.write_text(patched)
 
-    patch_editor_manager(src / "EditorManager.cpp", palette)
-    patch_lua_console(src / "docks" / "LuaConsoleDock.cpp", palette)
+    patch_editors(src, palette)
     patch_stylesheet(src / "stylesheets" / "npp.css", palette)
 
 
