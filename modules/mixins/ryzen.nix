@@ -13,8 +13,6 @@
         ];
         blacklistedKernelModules = [ "k10temp" ];
       };
-
-      services.hardware.openrgb.motherboard = "amd";
     };
   };
 }
