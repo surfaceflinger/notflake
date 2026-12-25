@@ -1,5 +1,5 @@
-{ self, ... }: {
-  den.aspects.desktop.homeManager =
+{ inputs, self, ... }: {
+  den.aspects.nat.desktop.homeManager =
     { lib, pkgs, ... }:
     let
       model = "opencode-go/deepseek-v4.1-flash";
@@ -8,9 +8,12 @@
       programs.opencode = {
         enable = true;
 
-        package = pkgs.llm-agents.opencode2;
+        package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
 
         mutableSettings = true;
+
+        # stylix supplies a v1-only theme selector alongside the theme file
+        tui = lib.mkForce { };
 
         cli = {
           theme = {
@@ -92,6 +95,7 @@
           plugins = [
             "${self.packages.${pkgs.stdenv.hostPlatform.system}.ponytail}/.opencode/plugins"
             "jew-guard@0.12.1"
+            "opencode-models-discovery@2.6.0"
           ];
         };
       };

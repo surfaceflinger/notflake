@@ -1,5 +1,5 @@
 { inputs, ... }: {
-  den.aspects.desktop.homeManager =
+  den.aspects.nat.desktop.homeManager =
     {
       config,
       lib,
@@ -11,6 +11,8 @@
       defaultDownloadDirectory = "${config.home.homeDirectory}/Torrents";
 
       configFile = pkgs.writeText "rtorrent.rc" ''
+        system.daemon.set = true
+
         network.listen.port.range.set = 51413-51413
         network.listen.port.random.set = no
 
@@ -36,6 +38,11 @@
         pkgs.rtorrent
       ];
 
+      xdg.mimeApps.defaultApplications = {
+        "application/x-bittorrent" = "org.equeim.Rtremotesf.desktop";
+        "x-scheme-handler/magnet" = "org.equeim.Rtremotesf.desktop";
+      };
+
       systemd.user.tmpfiles.rules = [ "d ${defaultDownloadDirectory} 0755 - - -" ];
 
       systemd.user.services.rtorrent = {
@@ -43,9 +50,9 @@
 
         # intentionally without Install.WantedBy so it is started manually
         Service = {
-          Type = "simple";
-          # rtorrent polls stdin with epoll, which rejects /dev/null; feed it a pipe instead
-          ExecStart = "${lib.getExe pkgs.bash} -c 'exec ${lib.getExe pkgs.rtorrent} -n -o import=${configFile} -o network.scgi.open_local=%t/rtorrent/rtorrent.sock < <(exec ${lib.getExe' pkgs.coreutils "sleep"} infinity)'";
+          ExecStart = "${lib.getExe pkgs.rtorrent} -n -o import=${configFile} -o network.scgi.open_local=%t/rtorrent/rtorrent.sock";
+          # sigterm forces a quick shutdown without waiting for trackers
+          KillSignal = "SIGINT";
           WorkingDirectory = stateDirectory;
 
           # sockets are allocated per category from this ulimit
@@ -58,10 +65,6 @@
 
           Restart = "on-failure";
           RestartSec = 5;
-
-          StandardOutput = "null";
-          StandardError = "journal";
-          SyslogIdentifier = "rtorrent";
 
           NoNewPrivileges = true;
           ProtectSystem = "strict";
@@ -105,7 +108,6 @@
           ];
 
           ReadWritePaths = [
-            stateDirectory
             defaultDownloadDirectory
             "${config.home.homeDirectory}/Downloads"
           ];

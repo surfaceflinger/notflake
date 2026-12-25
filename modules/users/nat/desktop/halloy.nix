@@ -1,5 +1,5 @@
 {
-  den.aspects.desktop.provides.nat.homeManager =
+  den.aspects.nat.desktop.homeManager =
     {
       config,
       lib,
@@ -7,6 +7,10 @@
       ...
     }:
     {
+      xdg.autostart.entries = [
+        "${config.programs.halloy.package}/share/applications/org.squidowl.halloy.desktop"
+      ];
+
       programs.halloy = {
         enable = true;
 
@@ -30,11 +34,8 @@
               }
             );
 
-          font = {
-            family = config.stylix.fonts.monospace.name;
-            # halloy sizes are px, stylix sizes are pt at 96 dpi
-            size = lib.mkForce (builtins.div (config.stylix.fonts.sizes.terminal * 4 + 1) 3);
-          };
+          # halloy sizes are px, stylix sizes are pt at 96 dpi
+          font.size = lib.mkForce (builtins.div (config.stylix.fonts.sizes.terminal * 4 + 1) 3);
 
           actions.sidebar = {
             buffer = "replace-pane";

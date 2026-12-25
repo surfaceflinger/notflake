@@ -1,5 +1,5 @@
 {
-  den.aspects.desktop.homeManager =
+  den.aspects.nat.desktop.homeManager =
     { pkgs, ... }:
     let
       fetchAutoEq =

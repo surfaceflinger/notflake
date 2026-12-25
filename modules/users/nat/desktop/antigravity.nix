@@ -1,8 +1,14 @@
-{ self, ... }: {
-  den.aspects.desktop.homeManager =
+{ inputs, self, ... }: {
+  # agy still uploads telemetry to play.googleapis.com with telemetry off
+  den.aspects.nat.desktop.nixos.networking.hosts = {
+    "0.0.0.0" = [ "play.googleapis.com" ];
+    "::" = [ "play.googleapis.com" ];
+  };
+
+  den.aspects.nat.desktop.homeManager =
     { pkgs, ... }:
     let
-      agy = pkgs.llm-agents.antigravity-cli;
+      agy = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;
     in
     {
       home.file.".gemini/config/plugins/ponytail".source =
