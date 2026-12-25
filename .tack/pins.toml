@@ -37,7 +37,10 @@ autoaspm.url = "git+https://git.notthebe.ee/notthebee/AutoASPM?ref=main"
 [inputs.desktop]
 niri.url = "github:urayde/niri?ref=main"
 niri-flake.url = "github:epireyn/niri-flake?ref=main"
+base16.url = "github:SenchoPens/base16.nix?ref=main"
+base16.patches = [ "https://github.com/SenchoPens/base16.nix/pull/28" ]
 stylix.url = "github:nix-community/stylix?ref=master"
+stylix.follows.base16 = "base16"
 schizofox.url = "github:schizofox/schizofox?ref=main"
 qtbijou.url = "github:surfaceflinger/QtBijou?ref=master"
 qshell.url = "github:surfaceflinger/qshell?ref=main"

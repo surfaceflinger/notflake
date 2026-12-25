@@ -13,7 +13,7 @@ diff --git a/nixos/doc/manual/release-notes/rl-2705.section.md b/nixos/doc/manua
 diff --git a/nixos/modules/module-list.nix b/nixos/modules/module-list.nix
 --- a/nixos/modules/module-list.nix
 +++ b/nixos/modules/module-list.nix
-@@ -774,6 +774,7 @@
+@@ -778,6 +778,7 @@
    ./services/hardware/usbrelayd.nix
    ./services/hardware/vdr.nix
    ./services/hardware/watt.nix
@@ -178,7 +178,7 @@ new file mode 100644
 diff --git a/nixos/tests/all-tests.nix b/nixos/tests/all-tests.nix
 --- a/nixos/tests/all-tests.nix
 +++ b/nixos/tests/all-tests.nix
-@@ -2107,6 +2107,7 @@
+@@ -2111,6 +2111,7 @@
    your_spotify = runTest ./your_spotify.nix;
    zammad = runTest ./zammad.nix;
    zapret2 = runTest ./zapret2.nix;
