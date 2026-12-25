@@ -1,7 +1,4 @@
-# tack pins; edit with tack add/rm or by hand, lock with tack update
 [tack]
-# resolve and verify inputs lazily like flakes while keeping project evaluation
-# on stable nix
 type = "flake"
 
 [all_follow]
@@ -12,189 +9,76 @@ flake-utils = "flake-utils"
 nixpkgs-lib = "nixpkgs-lib"
 systems = "default"
 
-[groups.core]
-# base OS and fleet inputs updated together
-[groups.desktop]
-# graphical session and desktop packages
-[groups.services]
-# server-only services and data
+[inputs.core]
+nixpkgs.url = "github:NixOS/nixpkgs?ref=master"
+nixpkgs.patches = [
+  "https://github.com/NixOS/nixpkgs/pull/433230",
+  "https://github.com/NixOS/nixpkgs/pull/595822",
+]
+den.url = "github:denful/den?ref=main"
+import-tree.url = "github:denful/import-tree?ref=main"
+treefmt-nix.url = "github:numtide/treefmt-nix?ref=main"
+home-manager.url = "github:nix-community/home-manager?ref=master"
+home-manager.patches = [
+  "https://github.com/nix-community/home-manager/pull/10253",
+  "https://github.com/nix-community/home-manager/pull/10252",
+  "https://github.com/nix-community/home-manager/pull/10251",
+]
+agenix = { url = "github:ryantm/agenix?ref=main", type = "fetch" }
+nixos-hardware = { url = "github:NixOS/nixos-hardware?ref=master", type = "fetch" }
+srvos = { url = "github:nix-community/srvos?ref=main", type = "fetch" }
+nixos-core.url = "github:manic-systems/nixos-core?ref=main"
+nix-mineral.url = "github:nix-community/nix-mineral?ref=main"
+nix-index-database.url = "github:nix-community/nix-index-database?ref=main"
+dont-track-me.url = "github:dtomvan/dont-track-me.nix?ref=main"
+nano-syntax-highlighting = { url = "github:galenguyer/nano-syntax-highlighting?ref=master", type = "fetch" }
+autoaspm.url = "git+https://git.notthebe.ee/notthebee/AutoASPM?ref=main"
+
+[inputs.desktop]
+niri.url = "github:urayde/niri?ref=main"
+niri-flake.url = "github:epireyn/niri-flake?ref=main"
+stylix.url = "github:nix-community/stylix?ref=master"
+schizofox.url = "github:schizofox/schizofox?ref=main"
+phantomstyle.url = "github:surfaceflinger/phantomstyle?ref=master"
+qshell.url = "github:surfaceflinger/qshell?ref=main"
+kagi-cli.url = "github:Microck/kagi-cli?ref=main"
+llm-agents.url = "github:numtide/llm-agents.nix?ref=main"
+rtremotesf.url = "github:surfaceflinger/rtremotesf?ref=master"
+tgexpiry.url = "github:surfaceflinger/tgexpiry?ref=main"
+
+[inputs.services]
+copyparty.url = "github:9001/copyparty?ref=hovudstraum"
+blahajpl-homepage = { url = "github:blahaj-pl/homepage?ref=main", type = "fetch" }
+monero-banlist = { url = "github:rblaine95/monero-banlist?ref=master", type = "fetch" }
+xkomhotshot.url = "github:surfaceflinger/xkomhotshot?ref=master"
+ethereum-nix.url = "github:nix-community/ethereum.nix?ref=main"
+
 [groups.packages]
-# sources for local packages/
-
-[inputs.nixpkgs]
-url = "github:NixOS/nixpkgs?ref=master"
-group = "core"
-patches = ["https://github.com/NixOS/nixpkgs/pull/433230", "https://github.com/NixOS/nixpkgs/pull/595822"]
-
-[inputs.den]
-url = "github:denful/den?ref=main"
-group = "core"
-
-[inputs.import-tree]
-url = "github:denful/import-tree?ref=main"
-group = "core"
-
-[inputs.treefmt-nix]
-url = "github:numtide/treefmt-nix?ref=main"
-group = "core"
-
-[inputs.home-manager]
-url = "github:nix-community/home-manager?ref=master"
-group = "core"
-patches = ["https://github.com/nix-community/home-manager/pull/10253", "https://github.com/nix-community/home-manager/pull/10252", "https://github.com/nix-community/home-manager/pull/10251"]
-
-[inputs.agenix]
-url = "github:ryantm/agenix?ref=main"
 type = "fetch"
-group = "core"
 
-[inputs.nixos-hardware]
-url = "github:NixOS/nixos-hardware?ref=master"
-type = "fetch"
-group = "core"
+[inputs.packages]
+cunny = { url = "github:funnyplanter/CuNNy?ref=master", fetch_mode = "build" }
+ponytail = { url = "github:DietrichGebert/ponytail?ref=main", fetch_mode = "build" }
+qt-agent-skills = { url = "github:TheQtCompanyRnD/agent-skills?ref=main", fetch_mode = "build" }
+xcursor2svg = { url = "github:daiyosei/xcursor2svg?ref=master", fetch_mode = "build" }
+catppuccin-telegram = { url = "github:catppuccin/telegram?ref=main", fetch_mode = "build" }
 
-[inputs.srvos]
-url = "github:nix-community/srvos?ref=main"
-type = "fetch"
-group = "core"
-
-[inputs.nixos-core]
-url = "github:manic-systems/nixos-core?ref=main"
-group = "core"
-
-[inputs.nix-mineral]
-url = "github:nix-community/nix-mineral?ref=main"
-group = "core"
-
-[inputs.nix-index-database]
-url = "github:nix-community/nix-index-database?ref=main"
-group = "core"
-
-[inputs.dont-track-me]
-url = "github:dtomvan/dont-track-me.nix?ref=main"
-group = "core"
-
-[inputs.nano-syntax-highlighting]
-url = "github:galenguyer/nano-syntax-highlighting?ref=master"
-type = "fetch"
-group = "core"
-
-[inputs.niri]
-url = "github:urayde/niri?ref=main"
-group = "desktop"
-
-[inputs.niri-flake]
-url = "github:epireyn/niri-flake?ref=main"
-group = "desktop"
-
-[inputs.stylix]
-url = "github:nix-community/stylix?ref=master"
-group = "desktop"
-
-[inputs.schizofox]
-url = "github:schizofox/schizofox?ref=main"
-group = "desktop"
-
-[inputs.phantomstyle]
-url = "github:surfaceflinger/phantomstyle?ref=master"
-group = "desktop"
-
-[inputs.qshell]
-url = "github:surfaceflinger/qshell?ref=main"
-group = "desktop"
-
-[inputs.kagi-cli]
-url = "github:Microck/kagi-cli?ref=main"
-group = "desktop"
-
-[inputs.llm-agents]
-url = "github:numtide/llm-agents.nix?ref=main"
-group = "desktop"
-
-[inputs.rtremotesf]
-url = "github:surfaceflinger/rtremotesf?ref=master"
-group = "desktop"
-
-[inputs.tgexpiry]
-url = "github:surfaceflinger/tgexpiry?ref=main"
-group = "desktop"
-
-[inputs.xkomhotshot]
-url = "github:surfaceflinger/xkomhotshot?ref=master"
-group = "desktop"
-
-[inputs.autoaspm]
-url = "git+https://git.notthebe.ee/notthebee/AutoASPM?ref=main"
-group = "desktop"
-
-[inputs.copyparty]
-url = "github:9001/copyparty?ref=hovudstraum"
-group = "services"
-
-[inputs.blahajpl-homepage]
-url = "github:blahaj-pl/homepage?ref=main"
-type = "fetch"
-group = "services"
-
-[inputs.monero-banlist]
-url = "github:rblaine95/monero-banlist?ref=master"
-type = "fetch"
-group = "services"
-
-[inputs.cunny]
-url = "github:funnyplanter/CuNNy?ref=master"
-type = "fetch"
-fetch_mode = "build"
-group = "packages"
-
-[inputs.ponytail]
-url = "github:DietrichGebert/ponytail?ref=main"
-type = "fetch"
-fetch_mode = "build"
-group = "packages"
-
-[inputs.qt-agent-skills]
-url = "github:TheQtCompanyRnD/agent-skills?ref=main"
-type = "fetch"
-fetch_mode = "build"
-group = "packages"
-
-[inputs.xcursor2svg]
-url = "github:daiyosei/xcursor2svg?ref=master"
-type = "fetch"
-fetch_mode = "build"
-group = "packages"
-
-[inputs.catppuccin-telegram]
-url = "github:catppuccin/telegram?ref=main"
-type = "fetch"
-fetch_mode = "build"
-group = "packages"
-
-[inputs.cpp-mcp-src]
+[inputs.packages.cpp-mcp-src]
 url = "https://registry.npmjs.org/cpp-mcp/-/cpp-mcp-1.9.1.tgz"
 type = "fixed"
 unpack = "tarball"
-group = "packages"
 
-[inputs.grafana-node-exporter-full]
+[inputs.packages.grafana-node-exporter-full]
 url = "https://grafana.com/api/dashboards/1860/revisions/46/download"
 type = "fixed"
 unpack = "file"
-group = "packages"
 
-[inputs.grafana-asus-openwrt-router]
+[inputs.packages.grafana-asus-openwrt-router]
 url = "https://grafana.com/api/dashboards/18153/revisions/4/download"
 type = "fixed"
 unpack = "file"
-group = "packages"
 
-[inputs.grafana-caddy]
+[inputs.packages.grafana-caddy]
 url = "https://grafana.com/api/dashboards/22870/revisions/3/download"
 type = "fixed"
 unpack = "file"
-group = "packages"
-
-[inputs.ethereum-nix]
-url = "github:nix-community/ethereum.nix?ref=main"
-group = "services"
