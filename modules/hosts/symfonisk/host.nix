@@ -3,10 +3,11 @@
 
   den.aspects.symfonisk = {
     includes = [
+      den.aspects.mdns
       den.aspects.networkmanager
-      den.aspects.www
       den.aspects.server
       den.aspects.tower
+      den.aspects.www
     ];
 
     nixos = { lib, ... }: {

@@ -2,17 +2,21 @@
   den.aspects.skogsduva.nixos = { config, pkgs, ... }: {
     services.grafana = {
       enable = true;
+      # a fresh grafana install otherwise downloads the datasource at startup
+      declarativePlugins = with pkgs.grafanaPlugins; [
+        prometheus
+        grafana-metricsdrilldown-app
+      ];
       settings = {
+        # shortcut: use bundled canvas until grafana 14 requires the standalone plugin
+        "plugin.canvas".as_external = false;
         server = {
           domain = "grafana.natalia.ovh";
           enforce_domain = true;
           http_addr = "::1";
           root_url = "https://grafana.natalia.ovh";
         };
-        database = {
-          type = "sqlite3";
-          wal = true;
-        };
+        database.wal = true;
         users = {
           default_theme = "system";
           home_page = "/dashboards";
@@ -27,30 +31,26 @@
           cookie_secure = true;
           disable_initial_admin_creation = true;
           secret_key = "0ddd049d7413569d2a7030aa1eae2e23210e81ad30fc43b2e8ad33748eb95090";
-          x_xss_protection = false;
         };
         analytics = {
-          check_for_plugin_updates = false;
-          check_for_updates = false;
           enabled = false;
           feedback_links_enabled = false;
-          reporting_enabled = false;
         };
         "auth.anonymous".enabled = true;
       };
       provision = {
-        enable = true;
-        datasources.settings.datasources = [
-          {
-            access = "proxy";
-            name = "[skogsduva] Prometheus";
-            prune = true;
-            jsonData.timeInterval = "30s";
-            type = "prometheus";
-            uid = self.packages.${pkgs.stdenv.hostPlatform.system}.grafana-dashboards.datasourceUid;
-            url = "http://${config.services.prometheus.listenAddress}:${toString config.services.prometheus.port}";
-          }
-        ];
+        datasources.settings = {
+          prune = true;
+          datasources = [
+            {
+              name = "[skogsduva] Prometheus";
+              jsonData.timeInterval = config.services.prometheus.globalConfig.scrape_interval;
+              type = "prometheus";
+              uid = self.packages.${pkgs.stdenv.hostPlatform.system}.grafana-dashboards.datasourceUid;
+              url = "http://${config.services.prometheus.listenAddress}:${toString config.services.prometheus.port}";
+            }
+          ];
+        };
         dashboards.settings.providers = [
           {
             name = "skogsduva";

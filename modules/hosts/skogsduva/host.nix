@@ -9,17 +9,17 @@
 
   den.aspects.skogsduva = {
     includes = [
-      den.aspects.mdns
       den.aspects.intel
+      den.aspects.mdns
       den.aspects.secureboot
+      den.aspects.server
       den.aspects.telemetry
+      den.aspects.tower
       den.aspects.virtualisation
       den.aspects.www
-      den.aspects.server
-      den.aspects.tower
     ];
 
-    nixos = { config, lib, ... }: {
+    nixos = { config, ... }: {
       imports = [
         "${inputs.nixos-hardware}/common/cpu/intel/haswell"
         "${inputs.nixos-hardware}/common/pc"
@@ -37,9 +37,9 @@
         "xhci_pci"
       ];
 
-      systemd.network.networks."10-eth-dhcp" = {
+      systemd.network.networks."99-ethernet-default-dhcp" = {
         ipv6AcceptRAConfig.UseAutonomousPrefix = false;
-        networkConfig.IPv6AcceptRA = lib.mkForce true;
+        networkConfig.IPv6AcceptRA = true;
       };
 
       age.secrets.xkomhotshot.file = root + "/secrets/xkomhotshot.age";
