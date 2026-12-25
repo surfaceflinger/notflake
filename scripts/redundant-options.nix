@@ -1,11 +1,5 @@
-{ host, pathsFile }:
+{ lib, options, ... }:
 let
-  n = import ../default.nix;
-  system = n.nixosConfigurations.${host};
-  inherit (system) lib;
-
-  paths = builtins.fromJSON (builtins.readFile pathsFile);
-  project = builtins.baseNameOf (toString ../.);
   rootPrefix = toString ../. + "/";
 
   # den assigns synthetic "<class>@<aspect>" locations to aspect modules
@@ -14,17 +8,7 @@ let
     let
       file = definition.file or "";
     in
-    file == "<unknown-file>"
-    || builtins.match "[^/]+@.*" file != null
-    || lib.hasPrefix rootPrefix file
-    || builtins.match ".*-${project}/.*" file != null;
-
-  eq =
-    a: b:
-    let
-      result = builtins.tryEval (a == b);
-    in
-    result.success && result.value;
+    file == "<unknown-file>" || builtins.match "[^/]+@.*" file != null || lib.hasPrefix rootPrefix file;
 
   render =
     value:
@@ -38,25 +22,48 @@ let
       "<${builtins.typeOf value}>";
 
   check =
-    path:
+    option:
     let
-      option = lib.attrByPath path null system.options;
-      definitions =
-        if builtins.isAttrs option && option ? definitionsWithLocations then
-          option.definitionsWithLocations
-        else
-          [ ];
+      definitions = option.definitionsWithLocations;
       local = builtins.filter isLocal definitions;
       upstream = builtins.filter (definition: !(isLocal definition)) definitions;
-      value = option.value or null;
-      allDefinitionsMatch = builtins.all (definition: eq value definition.value) definitions;
-      redundant = local != [ ] && upstream != [ ] && allDefinitionsMatch;
+      shared = builtins.tryEval (
+        # defaults of disabled modules can depend on unset options
+        option.highestPrio < (lib.mkOptionDefault null).priority && local != [ ] && upstream != [ ]
+      );
+      children =
+        if option.type.name == "submodule" then
+          option.valueMeta.configuration.options
+        else if
+          lib.elem option.type.name [
+            "attrsOf"
+            "lazyAttrsOf"
+          ]
+          && option.type.nestedTypes.elemType.name == "submodule"
+        then
+          let
+            names = defs: lib.mergeAttrsList (lib.getValues defs);
+            common = builtins.intersectAttrs (names local) (names upstream);
+          in
+          lib.modules.mapAttrsOfSubmodule (_: { opt, ... }: opt) option |> builtins.intersectAttrs common
+        else
+          { };
+      nested = lib.collect lib.isOption children |> builtins.concatMap check;
+      redundant = builtins.tryEval (
+        builtins.all (definition: option.value == definition.value) definitions
+      );
     in
-    lib.optional redundant {
-      path = builtins.concatStringsSep "." path;
-      value = render value;
-      local = lib.unique (map (definition: definition.file) local);
-      upstream = lib.unique (map (definition: definition.file) upstream);
-    };
+    if !shared.value then
+      [ ]
+    else if nested != [ ] then
+      nested
+    else
+      # freeform settings can match without any declared child options
+      lib.optional redundant.value {
+        path = lib.showOption option.loc;
+        value = render option.value;
+        local = lib.unique (map (definition: definition.file) local);
+        upstream = lib.unique (map (definition: definition.file) upstream);
+      };
 in
-builtins.concatMap check paths
+lib.collect lib.isOption options |> builtins.concatMap check
