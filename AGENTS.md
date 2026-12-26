@@ -13,7 +13,7 @@ Project-specific guidance. The global `AGENTS.md` still applies.
   `tack dedup`; the CLI is installed via `programs.tack.enable`. Pins are
   grouped into `core`, `desktop`, `services`, and `packages`; `[all_follow]` keeps shared
   flake dependencies on our pins.
-- `nixpkgs` tracks upstream `NixOS/nixpkgs` (`master`) and
+- `nixpkgs` tracks upstream `NixOS/nixpkgs` (`nixos-unstable-small`) and
   `home-manager` tracks `nix-community/home-manager` (`master`) with vendored
   PR patches under `.tack/patches/`. On a fresh machine or CI, run
   `tack materialize` before evaluating so patched trees exist in the store.

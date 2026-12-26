@@ -26,7 +26,7 @@
     "nix-mineral": "github:nix-community/nix-mineral?ref=main",
     "nixos-core": "github:manic-systems/nixos-core?ref=main",
     "nixos-hardware": "github:NixOS/nixos-hardware?ref=master",
-    "nixpkgs": "github:NixOS/nixpkgs?ref=master",
+    "nixpkgs": "github:NixOS/nixpkgs?ref=nixos-unstable-small",
     "ponytail": "github:DietrichGebert/ponytail?ref=main",
     "qshell": "github:surfaceflinger/qshell?ref=main",
     "qt-agent-skills": "github:TheQtCompanyRnD/agent-skills?ref=main",
@@ -359,13 +359,13 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "77c718b28b149f353baf5230f8a4e45455944738",
-    "narHash": "sha256-luQuJN/c/rlslJ1R9ZGHMPx0tUg9Ga/NM5gCOrnloKk=",
-    "lastModified": 1798235501,
+    "rev": "639da4827192e53f112e920158bb19041ca045b4",
+    "narHash": "sha256-CELxWOxHg/49VR3daXxXuYTRKbwOAohwq0m7MQizS9I=",
+    "lastModified": 1798232758,
     "patched": {
-      "path": "/nix/store/gvrap4jl0s5r5bf25cwklqrrv0kfv8jy-source",
-      "narHash": "sha256-4uaTz6lQZ8hQHJYg7GHU3KISLYB1+G06j96xOxQjhgM=",
-      "lastModified": 1798235501,
+      "path": "/nix/store/ils4z6cp27072bry4vgxbw62qzaq6f4x-source",
+      "narHash": "sha256-0GPl0XN/nWQ9R206aInL+wSXnp8POxLz2LdqKm/yZ90=",
+      "lastModified": 1798232758,
       "patches": [
         {
           "source": "https://github.com/NixOS/nixpkgs/pull/433230",

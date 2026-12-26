@@ -10,7 +10,7 @@ nixpkgs-lib = "nixpkgs-lib"
 systems = "default"
 
 [inputs.core]
-nixpkgs.url = "github:NixOS/nixpkgs?ref=master"
+nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable-small"
 nixpkgs.patches = [
   "https://github.com/NixOS/nixpkgs/pull/433230",
   "https://github.com/NixOS/nixpkgs/pull/595822",
