@@ -48,12 +48,9 @@
         key = "~/.ssh/id_ed25519";
         signByDefault = true;
       };
-      settings = {
-        url."git@github.com:".insteadOf = "https://github.com/";
-        user = {
-          email = "nat@nekopon.pl";
-          name = "nat";
-        };
+      settings.user = {
+        email = "nat@nekopon.pl";
+        name = "nat";
       };
     };
   };
