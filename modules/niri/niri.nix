@@ -113,7 +113,7 @@
                   app-id = "^org\\.telegram\\.desktop$";
                   title = "^Media viewer$";
                 }
-                { app-id = "^(xdg-desktop-portal-kde|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde)$"; }
+                { app-id = "^(xdg-desktop-portal-lxqt|org\\.freedesktop\\.impl\\.portal\\.desktop\\.lxqt)$"; }
                 { title = "^(Open File|Save File|Save As|Open Folder|File Upload|Authentication Required)$"; }
                 {
                   app-id = "^(Schizofox|firefox)$";

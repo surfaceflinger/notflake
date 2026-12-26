@@ -6,7 +6,7 @@
     in
     {
       home.sessionVariables = {
-        GTK_USE_PORTAL = "1"; # the kde backend serves the file dialog and its places
+        GTK_USE_PORTAL = "1"; # use the portal file dialog
       };
 
       stylix.targets.gtk.extraCss = ''
