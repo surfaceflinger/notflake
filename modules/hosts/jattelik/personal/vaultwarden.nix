@@ -26,7 +26,7 @@
           PUSH_ENABLED = true;
           SMTP_HOST = "smtp.postmarkapp.com";
           SMTP_FROM = "root@${domain}";
-          EXPERIMENTAL_CLIENT_FEATURE_FLAGS = "enable-basic-auth-response,pm-30529-webauthn-related-origins,pm-32009-new-item-types,pm-32413-multi-client-password-management,pm-34171-card-scanner,pm-5594-safari-account-switching,ssh-agent-v2";
+          EXPERIMENTAL_CLIENT_FEATURE_FLAGS = "content-script-ipc-channel-framework,enable-basic-auth-response,innovation-sprint-shared-unlock-part-2,p384-passkeys,pm-32009-new-item-types,pm-34171-card-scanner,pm-35928-premium-user-health-reports,pm-5594-safari-account-switching,ssh-ecdsa";
         };
       };
 
