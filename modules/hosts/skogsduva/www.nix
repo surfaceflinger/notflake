@@ -5,7 +5,7 @@
 
     services.caddy = {
       environmentFile = config.age.secrets.caddy-desec-skogsduva.path;
-      package = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy-desec;
+      package = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy-nat;
       globalConfig = ''
         cert_issuer acme https://acme-v02.api.letsencrypt.org/directory {
           profile shortlived

@@ -17,8 +17,8 @@ for a build only, run the `rom build` command on its own.
 
 ```sh
 # local package example
-rom build packages.x86_64-linux.caddy-desec -- -f .
-rom run -f . packages.x86_64-linux.caddy-desec -- version
+rom build packages.x86_64-linux.caddy-nat -- -f .
+rom run -f . packages.x86_64-linux.caddy-nat -- version
 
 # format & lint (nixfmt, deadnix, statix, ruff, shellcheck)
 rom run --impure -f . formatter.x86_64-linux
@@ -33,7 +33,7 @@ rom build checks.x86_64-linux -- -f . --no-link
 
 ```bash
 set -o pipefail
-nix-build -A packages.x86_64-linux.caddy-desec --log-format internal-json 2>&1 | rom
+nix-build -A packages.x86_64-linux.caddy-nat --log-format internal-json 2>&1 | rom
 nix-build -A formatter.x86_64-linux --log-format internal-json 2>&1 | rom && ./result/bin/treefmt --ci
 nix-build -A checks.x86_64-linux.formatting --log-format internal-json 2>&1 | rom
 ```

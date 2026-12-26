@@ -1,12 +1,12 @@
 { root, self, ... }: {
   den.aspects.jattelik.nixos = { config, pkgs, ... }: {
-    age.secrets.caddy-desec-jattelik.file = root + "/secrets/caddy-desec-jattelik.age";
-    systemd.services.caddy.restartTriggers = [ config.age.secrets.caddy-desec-jattelik.file ];
+    age.secrets.caddy-nat-jattelik.file = root + "/secrets/caddy-nat-jattelik.age";
+    systemd.services.caddy.restartTriggers = [ config.age.secrets.caddy-nat-jattelik.file ];
 
     services.caddy = {
       openFirewall = true;
-      environmentFile = config.age.secrets.caddy-desec-jattelik.path;
-      package = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy-desec;
+      environmentFile = config.age.secrets.caddy-nat-jattelik.path;
+      package = self.packages.${pkgs.stdenv.hostPlatform.system}.caddy-nat;
       globalConfig = ''
         dns desec {
           token {env.DESEC_API_TOKEN}
