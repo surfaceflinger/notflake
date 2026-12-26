@@ -20,11 +20,15 @@
           "x-scheme-handler/https"
           "x-scheme-handler/unknown"
         ])
-        (bind "org.kde.dolphin.desktop" [ "inode/directory" ])
-        (bind "org.kde.ark.desktop" [
+        (bind "pcmanfm-qt.desktop" [ "inode/directory" ])
+        (bind "lxqt-archiver.desktop" [
           "application/gzip"
+          "application/vnd.comicbook-rar"
+          "application/vnd.comicbook+zip"
           "application/vnd.rar"
           "application/x-7z-compressed"
+          "application/x-cbr"
+          "application/x-cbz"
           "application/x-compressed-tar"
           "application/x-tar"
           "application/x-xz"
@@ -83,12 +87,16 @@
           "image/x-icon"
           "image/x-qoi"
         ])
-        (bind "org.kde.okular.desktop" [
+        (bind "qpdfview.desktop" [
           "application/pdf"
-          "application/vnd.comicbook+zip"
-          "application/vnd.comicbook-rar"
-          "application/x-cbr"
-          "application/x-cbz"
+          "application/postscript"
+          "application/x-pdf"
+          "image/pdf"
+          "image/vnd.djvu"
+          "image/x-djvu"
+          "image/x-pdf"
+          "text/pdf"
+          "text/x-pdf"
         ])
         (bind "NotepadNext.desktop" [
           "text/csv"

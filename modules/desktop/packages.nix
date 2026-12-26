@@ -3,12 +3,13 @@
     environment.systemPackages = with pkgs; [
       # desktop software
       ffmpegthumbnailer
-      kdePackages.ark
-      kdePackages.dolphin
-      kdePackages.okular
       krita
+      lxqt.lxqt-archiver
       mat2
       nomacs
+      pcmanfm-qt
+      # qpdfview supports Qt6 when built against Qt6's poppler and tools
+      (qpdfview.override { libsForQt5 = qt6Packages; })
 
       # media
       ffmpeg-headless
