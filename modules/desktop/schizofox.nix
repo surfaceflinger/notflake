@@ -100,13 +100,6 @@
               URLTemplate = "https://parcelsapp.com/en/tracking/{searchTerms}";
             }
             {
-              Name = "Anna's Archive";
-              Description = "The largest truly open library in human history.";
-              Alias = "!anna";
-              Method = "GET";
-              URLTemplate = "https://annas-archive.gd/search?q={searchTerms}";
-            }
-            {
               Name = "EXT Torrents";
               Description = "torrents yeah";
               Alias = "!torrent";
