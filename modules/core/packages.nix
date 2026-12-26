@@ -17,11 +17,6 @@
       rom
       tealdeer
       tre-command
-      uutils-acl
-      uutils-coreutils-noprefix
-      uutils-findutils
-      uutils-login
-      uutils-util-linux
       (writeShellScriptBin "7z" ''exec ${lib.getExe _7zz} "$@"'')
       (writeShellScriptBin "jq" ''exec ${lib.getExe jaq} "$@"'')
       (writeShellScriptBin "yq" ''exec ${lib.getExe jaq} --from yaml --to yaml "$@"'')
