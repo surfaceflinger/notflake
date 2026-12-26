@@ -8,8 +8,7 @@
       kdePackages.okular
       krita
       mat2
-      # share krita's opencv and ffmpeg builds
-      (nomacs.override { opencv4 = opencv4.override { ffmpeg_8-headless = ffmpeg_8; }; })
+      nomacs
 
       # media
       ffmpeg-headless
