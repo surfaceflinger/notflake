@@ -167,7 +167,7 @@
           context.AGENTS = ''
             - Always use agy's view_file and write_to_file tools for file access; only use run_command when no tool fits.
           ''
-          + commitRule "agy:gemini-3.1-pro"
+          + commitRule "agy:gemini-neon"
           + instructions;
 
           permissions = {
