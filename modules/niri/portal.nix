@@ -6,6 +6,16 @@
         lxqt.xdg-desktop-portal-lxqt
       ];
 
+      # the lxqt portal hardcodes the lxqt platform theme; use the session's
+      # qt6ct and skip its portal dialog theme so startup does not recurse
+      systemd.user.services.xdg-desktop-portal-lxqt = {
+        overrideStrategy = "asDropin";
+        environment = {
+          QT_QPA_PLATFORMTHEME = "qt5ct";
+          QT_NO_XDG_DESKTOP_PORTAL = "1";
+        };
+      };
+
       xdg.portal.config.niri = {
         default = [
           "luminous"
