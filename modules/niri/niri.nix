@@ -14,7 +14,7 @@
         };
       };
 
-    homeManager = { pkgs, ... }: {
+    homeManager = { config, pkgs, ... }: {
       imports = [
         inputs.niri-flake.homeModules.config
         inputs.niri-flake.homeModules.stylix
@@ -46,7 +46,12 @@
             gaps = 0;
 
             # focus-ring draws outside the window and clips at gaps 0; an inner 2px border stays visible
-            border.width = 2;
+            border = {
+              width = 2;
+              # stylix defaults the focused border to blue; use the theme's pink
+              active.color = config.lib.stylix.colors.withHashtag.base0E;
+              inactive.color = config.lib.stylix.colors.withHashtag.base03;
+            };
           };
 
           input = {
