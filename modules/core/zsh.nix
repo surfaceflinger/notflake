@@ -95,7 +95,7 @@
               if [[ $UID -eq 0 ]]; then
                   userhost_color='%F{red}'; prompt_symbol='😾'
               else
-                  userhost_color='%F{magenta}'; prompt_symbol='✨'
+                  userhost_color='%F{magenta}'; prompt_symbol='🎀'
               fi
 
               case $TERM in
