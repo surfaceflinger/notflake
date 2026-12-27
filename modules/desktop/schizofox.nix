@@ -22,13 +22,17 @@
           PromptForDownloadLocation = false;
           # the boolean policy would also clear cookies and site storage
           SanitizeOnShutdown = {
-            History = true;
+            # clearing history on shutdown wipes sessionstore (open and pinned tabs)
+            History = false;
             FormData = true;
             SiteSettings = false;
           };
         };
 
         settings = {
+          # disable history recording instead of clearing it on shutdown
+          "places.history.enabled" = false;
+
           "browser.uidensity" = 1;
           "dom.event.clipboardevents.enabled" = true;
 
