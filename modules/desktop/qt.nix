@@ -15,7 +15,12 @@
     };
 
     homeManager =
-      { config, lib, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
         c = config.lib.stylix.colors;
         argb = hex: "#ff${hex}";
@@ -77,6 +82,9 @@
         imports = [ inputs.qtbijou.homeModules.default ];
 
         qt.enableQt5 = false;
+        # use the patched package here too; home-manager otherwise installs
+        # unpatched qt6ct ahead of the system one in QT_PLUGIN_PATH
+        qt.platformTheme.package = self.packages.${pkgs.stdenv.hostPlatform.system}.qt6ct;
 
         # qt6ct keeps the palette and fonts; only dialogs go through the portal
         stylix.targets.qt.standardDialogs = "xdgdesktopportal";
