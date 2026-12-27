@@ -1,4 +1,4 @@
-{
+{ self, ... }: {
   den.aspects.desktop.nixos = { pkgs, ... }: {
     environment.systemPackages = with pkgs; [
       # desktop software
@@ -7,7 +7,7 @@
       lxqt.lxqt-archiver
       mat2
       nomacs
-      pcmanfm-qt
+      self.packages.${pkgs.stdenv.hostPlatform.system}.pcmanfm-qt-no-desktop-pref
       # qpdfview supports Qt6 when built against Qt6's poppler and tools
       (qpdfview.override { libsForQt5 = qt6Packages; })
 
