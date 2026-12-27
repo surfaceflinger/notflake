@@ -17,6 +17,7 @@
     "home-manager": "github:nix-community/home-manager?ref=master",
     "import-tree": "github:denful/import-tree?ref=main",
     "kagi-cli": "github:Microck/kagi-cli?ref=main",
+    "kaze-icons": "github:2O48/Kaze?ref=main",
     "llm-agents": "github:numtide/llm-agents.nix?ref=main",
     "monero-banlist": "github:rblaine95/monero-banlist?ref=master",
     "nano-syntax-highlighting": "github:galenguyer/nano-syntax-highlighting?ref=master",
@@ -260,6 +261,19 @@
     "rev": "672990cd5ea3204b0517574242879dbcf37dd1be",
     "narHash": "sha256-UbZ1BM3vRjYy+FpTSY08qtmXsmCXZxhNVczSvekTlR8=",
     "lastModified": 1797979858,
+    "public": true
+  },
+  "kaze-icons": {
+    "type": "github",
+    "owner": "2O48",
+    "repo": "Kaze",
+    "rev": "ab77c4d1cbfbb1fc9de1a125a3f9ed74c2513cd3",
+    "narHash": "sha256-UGWDUVpdDZktMnYU4I3NISF2FeZUNEXpZV5o96qWavM=",
+    "lastModified": 1783429616,
+    "archive": {
+      "hash": "sha256-SgySaCzvXnKZq+AEdNtpv2UDklBQ4vJgZ2RqvQOTqio=",
+      "outHash": "sha256-9OwfKPaGYJKSaDlCHNMHBMDH/Rnjrx5TxNxatBT4rsk="
+    },
     "public": true
   },
   "llm-agents": {

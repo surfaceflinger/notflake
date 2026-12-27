@@ -65,6 +65,7 @@ ponytail = { url = "github:DietrichGebert/ponytail?ref=main", fetch_mode = "buil
 qt-agent-skills = { url = "github:TheQtCompanyRnD/agent-skills?ref=main", fetch_mode = "build" }
 xcursor2svg = { url = "github:daiyosei/xcursor2svg?ref=master", fetch_mode = "build" }
 catppuccin-telegram = { url = "github:catppuccin/telegram?ref=main", fetch_mode = "build" }
+kaze-icons = { url = "github:2O48/Kaze?ref=main", fetch_mode = "build" }
 
 [inputs.packages.cpp-mcp-src]
 url = "https://registry.npmjs.org/cpp-mcp/-/cpp-mcp-1.9.1.tgz"
