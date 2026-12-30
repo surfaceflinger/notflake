@@ -178,7 +178,7 @@ new file mode 100644
 diff --git a/nixos/tests/all-tests.nix b/nixos/tests/all-tests.nix
 --- a/nixos/tests/all-tests.nix
 +++ b/nixos/tests/all-tests.nix
-@@ -2111,6 +2111,7 @@
+@@ -2117,6 +2117,7 @@
    your_spotify = runTest ./your_spotify.nix;
    zammad = runTest ./zammad.nix;
    zapret2 = runTest ./zapret2.nix;
