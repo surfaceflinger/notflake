@@ -18,7 +18,7 @@
         targets = {
           gnome.enable = false;
           mangohud.enable = false;
-          river.enable = false;
+          river-classic.enable = false;
           wpaperd.enable = false;
         };
 
