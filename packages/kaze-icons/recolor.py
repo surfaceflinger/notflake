@@ -9,6 +9,7 @@ from pathlib import Path
 
 # blue shades used by Kaze's 64x64 folder/place icons
 BLUES = {
+    "2088ee",
     "54b2f7",
     "38a4f2",
     "1c77e1",
