@@ -1,15 +1,28 @@
-{ inputs, ... }: {
+{ inputs, ... }:
+let
+  niriPkg =
+    pkgs:
+    inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri.overrideAttrs {
+      # rev is no longer on any branch in PolyMeilex/libdisplay-info-rs; fetchgit fetches unadvertised commits by sha
+      cargoDeps = pkgs.rustPlatform.importCargoLock {
+        lockFile = "${inputs.niri}/Cargo.lock";
+        allowBuiltinFetchGit = true;
+        outputHashes."libdisplay-info-0.3.0" = "sha256-aP/ZTATArRJDxAf8vXTVBh+UFQTVungUYXk5ifr70rI=";
+      };
+    };
+in
+{
   den.aspects.niri = {
     nixos =
       { pkgs, ... }:
       let
-        niriPkg = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+        niri = niriPkg pkgs;
       in
       {
-        environment.systemPackages = [ niriPkg ];
+        environment.systemPackages = [ niri ];
 
         services.displayManager = {
-          sessionPackages = [ niriPkg ];
+          sessionPackages = [ niri ];
           defaultSession = "niri";
         };
       };
@@ -21,7 +34,7 @@
       ];
 
       programs.niri = {
-        package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+        package = niriPkg pkgs;
 
         settings = {
           includes = [
