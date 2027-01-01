@@ -877,7 +877,10 @@ def report(
 )
 @click.option("--arch", type=str, required=True)
 @click.option("--out", type=click.Path(path_type=Path), required=True)
-def check_builds(weather_json: Path, arch: str, out: Path) -> None:
+@click.option("--include-checks", is_flag=True, default=False)
+def check_builds(
+    weather_json: Path, arch: str, out: Path, include_checks: bool
+) -> None:
     weather = WeatherReport.model_validate_json(weather_json.read_text())
     local_hosts: dict[str, dict] = {}
     for host, info in sorted(weather.hosts.items()):
@@ -910,9 +913,76 @@ def check_builds(weather_json: Path, arch: str, out: Path) -> None:
             }
 
     targets = collect_weather(local_hosts).uncached_by_arch.get(arch, [])
+    passed: list[BuildItem] = []
+    failed: list[BuildFailure] = []
+
+    if include_checks:
+        names_res = subprocess.run(
+            [
+                "nix",
+                "eval",
+                "--json",
+                "-f",
+                ".",
+                "--apply",
+                "builtins.attrNames",
+                f"checks.{arch}",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if names_res.returncode != 0:
+            failed.append(
+                BuildFailure(
+                    name=f"check:checks.{arch}",
+                    drv="eval-error",
+                    hosts=[f"checks.{arch}"],
+                    log_tail=tail_lines(names_res.stderr or names_res.stdout, 80),
+                )
+            )
+        else:
+            for name in json.loads(names_res.stdout):
+                ev = subprocess.run(
+                    [
+                        "nix",
+                        "eval",
+                        "--raw",
+                        "-f",
+                        ".",
+                        f"checks.{arch}.{name}.drvPath",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if ev.returncode != 0:
+                    failed.append(
+                        BuildFailure(
+                            name=f"check:{name}",
+                            drv="eval-error",
+                            hosts=[f"checks.{arch}"],
+                            log_tail=tail_lines(ev.stderr or ev.stdout, 80),
+                        )
+                    )
+                else:
+                    targets.append(
+                        UncachedDrv(
+                            drv=ev.stdout.strip(),
+                            name=f"check:{name}",
+                            system=arch,
+                            hosts=[f"checks.{arch}"],
+                        )
+                    )
+
     out.parent.mkdir(parents=True, exist_ok=True)
     if not targets:
-        out.write_text(BuildResult(arch=arch).model_dump_json(indent=2) + "\n")
+        out.write_text(
+            BuildResult(arch=arch, total=len(failed), failed=failed).model_dump_json(
+                indent=2
+            )
+            + "\n"
+        )
         return
 
     subprocess.run(
@@ -920,8 +990,6 @@ def check_builds(weather_json: Path, arch: str, out: Path) -> None:
         check=False,
     )
 
-    passed: list[BuildItem] = []
-    failed: list[BuildFailure] = []
     for target in targets:
         check = subprocess.run(
             ["nix", "build", "--no-link", "--dry-run", f"{target.drv}^*"],
