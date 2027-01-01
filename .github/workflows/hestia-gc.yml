@@ -1,0 +1,29 @@
+name: Cache GC
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Plan only; do not repack, touch, or delete anything.
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: hestia-gc
+  cancel-in-progress: false
+
+jobs:
+  gc:
+    name: Garbage collect Hestia cache
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # delete expired hestia cache entries
+    steps:
+      - name: Run Hestia garbage collection
+        uses: Mic92/hestia/gc@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
+        with:
+          dry-run: ${{ inputs.dry-run || false }}
