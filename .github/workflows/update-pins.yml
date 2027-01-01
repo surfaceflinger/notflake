@@ -7,6 +7,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: update-pins
   cancel-in-progress: false
@@ -15,6 +19,7 @@ jobs:
   update:
     name: Update pins and diff closures
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read # detect evicted hestia cache packs
@@ -146,7 +151,7 @@ jobs:
       contents: read
       actions: read # detect evicted hestia cache packs
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -211,6 +216,7 @@ jobs:
             exit 1
           fi
           TACK_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack")"
+          ROM_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#rom")"
           "${TACK_OUT}/bin/tack" materialize
           CHECK_ARGS=()
           if [[ "$ARCH" == "x86_64-linux" ]]; then
@@ -219,6 +225,7 @@ jobs:
           ./scripts/pin-update-report.py check-builds \
             --weather-json /tmp/in/weather.json \
             --arch "$ARCH" \
+            --rom "${ROM_OUT}/bin/rom" \
             "${CHECK_ARGS[@]}" \
             --out "/tmp/out/build-results-${ARCH}.json"
 
@@ -236,6 +243,7 @@ jobs:
     needs: [update, build-uncached]
     if: always() && needs.update.result == 'success' && needs.update.outputs.changed == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read # detect evicted hestia cache packs
@@ -395,6 +403,7 @@ jobs:
     needs: [update, build-uncached, summarize]
     if: always() && needs.update.result == 'success' && needs.update.outputs.changed == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write # push chore/update-pins branch
       pull-requests: write # create or update the pin update PR

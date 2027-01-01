@@ -20,6 +20,7 @@ jobs:
   gc:
     name: Garbage collect Hestia cache
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: write # delete expired hestia cache entries
     steps:

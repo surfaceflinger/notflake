@@ -878,8 +878,13 @@ def report(
 @click.option("--arch", type=str, required=True)
 @click.option("--out", type=click.Path(path_type=Path), required=True)
 @click.option("--include-checks", is_flag=True, default=False)
+@click.option("--rom", type=str, default=None)
 def check_builds(
-    weather_json: Path, arch: str, out: Path, include_checks: bool
+    weather_json: Path,
+    arch: str,
+    out: Path,
+    include_checks: bool,
+    rom: str | None,
 ) -> None:
     weather = WeatherReport.model_validate_json(weather_json.read_text())
     local_hosts: dict[str, dict] = {}
@@ -985,10 +990,29 @@ def check_builds(
         )
         return
 
-    subprocess.run(
-        ["nix", "build", "--no-link", "--keep-going", *(f"{t.drv}^*" for t in targets)],
-        check=False,
-    )
+    build_args = [
+        "nix",
+        "build",
+        "--no-link",
+        "--keep-going",
+        *(f"{t.drv}^*" for t in targets),
+    ]
+    if rom:
+        nix_proc = subprocess.Popen(
+            [*build_args[:2], "--log-format", "internal-json", *build_args[2:]],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        rom_proc = subprocess.Popen(
+            [rom, "--format=plain", "--icons=unicode", "--summary=full"],
+            stdin=nix_proc.stdout,
+        )
+        if nix_proc.stdout is not None:
+            nix_proc.stdout.close()
+        rom_proc.wait()
+        nix_proc.wait()
+    else:
+        subprocess.run(build_args, check=False)
 
     for target in targets:
         check = subprocess.run(
