@@ -1,4 +1,5 @@
-#!/usr/bin/env -S nix shell --impure --expr '(import (import ./.tack).nixpkgs {}).python3.withPackages (ps: [ ps.click ps.tabulate ps.pydantic ])' --command python3
+#!/usr/bin/env nix
+#! nix shell --impure --expr ``let l = (builtins.fromJSON (builtins.readFile ../.tack/pins.lock.json)).nixpkgs; in (import (builtins.fetchTarball { url = "https://github.com/${l.owner}/${l.repo}/archive/${l.rev}.tar.gz"; sha256 = l.narHash; }) {}).python3.withPackages (ps: [ ps.click ps.tabulate ps.pydantic ])`` --command python3
 import datetime
 import json
 import re

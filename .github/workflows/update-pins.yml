@@ -84,7 +84,7 @@ jobs:
 
           tack update
 
-          if git diff --quiet .tack/pins.lock.json; then
+          if git diff --quiet .tack; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -127,7 +127,8 @@ jobs:
             --dix "$(command -v dix)" \
             "${NIXPLOIT_ARGS[@]}" \
             --out-dir /tmp/update-artifacts
-          cp .tack/pins.lock.json /tmp/update-artifacts/pins.lock.json
+          cp -a .tack /tmp/update-artifacts/tack
+          rm -rf /tmp/update-artifacts/tack/patched
 
       - name: Upload update artifacts
         if: steps.update.outputs.changed == 'true'
@@ -202,7 +203,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          cp /tmp/in/pins.lock.json .tack/pins.lock.json
+          rm -rf .tack
+          cp -a /tmp/in/tack .tack
           NIXPKGS_REV="$(jq -r .nixpkgs.rev .tack/pins.lock.json)"
           if [[ ! "$NIXPKGS_REV" =~ ^[0-9a-f]{40}$ ]]; then
             echo "invalid nixpkgs rev: $NIXPKGS_REV" >&2
@@ -276,7 +278,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/out /tmp/builds
-          cp /tmp/in/pins.lock.json repo/.tack/pins.lock.json
+          rm -rf repo/.tack
+          cp -a /tmp/in/tack repo/.tack
           (
             cd repo
             ./scripts/pin-update-report.py render-weather \
@@ -373,12 +376,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp /tmp/artifacts/pins.lock.json .tack/pins.lock.json
+          rm -rf .tack
+          cp -a /tmp/artifacts/tack .tack
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/update-pins
-          git add .tack/pins.lock.json
+          git add .tack
           git commit -m ".tack: update pins"
 
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
