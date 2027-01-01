@@ -29,6 +29,7 @@ nixos-hardware = { url = "github:NixOS/nixos-hardware?ref=master", type = "fetch
 srvos = { url = "github:nix-community/srvos?ref=main", type = "fetch" }
 nixos-core.url = "github:manic-systems/nixos-core?ref=main"
 nix-mineral.url = "github:nix-community/nix-mineral?ref=main"
+nixploit.url = "github:manic-systems/nixploit?ref=master"
 nix-index-database.url = "github:nix-community/nix-index-database?ref=main"
 dont-track-me.url = "github:dtomvan/dont-track-me.nix?ref=main"
 nano-syntax-highlighting = { url = "github:galenguyer/nano-syntax-highlighting?ref=master", type = "fetch" }

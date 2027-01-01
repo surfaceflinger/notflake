@@ -28,6 +28,7 @@
     "nixos-core": "github:manic-systems/nixos-core?ref=main",
     "nixos-hardware": "github:NixOS/nixos-hardware?ref=master",
     "nixpkgs": "github:NixOS/nixpkgs?ref=nixos-unstable-small",
+    "nixploit": "github:manic-systems/nixploit?ref=master",
     "ponytail": "github:DietrichGebert/ponytail?ref=main",
     "qshell": "github:surfaceflinger/qshell?ref=main",
     "qt-agent-skills": "github:TheQtCompanyRnD/agent-skills?ref=main",
@@ -406,6 +407,15 @@
     "rev": "0e79af5e3d4dcfcd676ab5ba3f95d2e3352e078c",
     "narHash": "sha256-OmshNvn2vupOFpYinLUu+1Dnpu4n7Q5N3ggGVNHpkUI=",
     "lastModified": 1785031560
+  },
+  "nixploit": {
+    "type": "github",
+    "owner": "manic-systems",
+    "repo": "nixploit",
+    "rev": "bf0698f5981d0126655ee9f41d845c05706fc390",
+    "narHash": "sha256-JwW9tmHvCXsi2SY4soAQoQLnjs2V70+r8q/oob/aFB8=",
+    "lastModified": 1794614530,
+    "public": true
   },
   "ponytail": {
     "type": "github",
