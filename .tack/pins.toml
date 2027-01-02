@@ -55,6 +55,7 @@ copyparty.url = "github:9001/copyparty?ref=hovudstraum"
 blahajpl-homepage = { url = "github:blahaj-pl/homepage?ref=main", type = "fetch" }
 monero-banlist = { url = "github:rblaine95/monero-banlist?ref=master", type = "fetch" }
 xkomhotshot.url = "github:surfaceflinger/xkomhotshot?ref=master"
+comin.url = "github:nlewo/comin?ref=main"
 ethereum-nix.url = "github:nix-community/ethereum.nix?ref=main"
 
 [groups.packages]

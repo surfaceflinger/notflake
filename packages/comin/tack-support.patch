@@ -1,0 +1,64 @@
+diff --git a/internal/executor/nix.go b/internal/executor/nix.go
+index 4e58125..ce103cc 100644
+--- i/internal/executor/nix.go
++++ w/internal/executor/nix.go
+@@ -5,6 +5,7 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
++	"os/exec"
+ 	"path"
+ 
+ 	"github.com/go-git/go-git/v5"
+@@ -50,6 +51,11 @@ func (n *GitNix) Eval(ctx context.Context, source *protobuf.Source, stdout, stde
+ 	}
+ 	logrus.Debugf("nix: temporary cloned into %s", tempDir)
+ 	nixDir := path.Join(tempDir, gitSource.RepositorySubdir)
++	if _, statErr := os.Stat(path.Join(nixDir, ".tack", "pins.lock.json")); statErr == nil {
++		if err = materializeWithTack(ctx, nixDir, stdout, stderr); err != nil {
++			return
++		}
++	}
+ 	return showDerivationWithNix(ctx, nixDir, gitSource.SystemAttr, stdout, stderr)
+ }
+ 
+@@ -105,3 +111,15 @@ func cloneRepoToTemp(remoteDir string, commitId string, submodules bool) (string
+ 	}
+ 	return dir, nil
+ }
++
++func materializeWithTack(ctx context.Context, directory string, stdout, stderr io.WriteCloser) error {
++	logrus.Infof("tack: running materialize in %s", directory)
++	cmd := exec.CommandContext(ctx, "tack", "materialize")
++	cmd.Dir = directory
++	cmd.Stdout = stdout
++	cmd.Stderr = stderr
++	if err := cmd.Run(); err != nil {
++		return fmt.Errorf("tack materialize failed in %s: %w", directory, err)
++	}
++	return nil
++}
+diff --git a/internal/executor/utils.go b/internal/executor/utils.go
+index 5a282ff..302442c 100644
+--- i/internal/executor/utils.go
++++ w/internal/executor/utils.go
+@@ -90,15 +90,15 @@ func showDerivationWithNix(ctx context.Context, directory, systemAttr string, st
+ 	var stdoutBuf bytes.Buffer
+ 
+ 	// This is to create the .drv file
+-	toplevel := fmt.Sprintf("%s.toplevel", systemAttr)
+-	err = runNixCommand(ctx, "nix-instantiate", []string{directory, "-A", toplevel}, &NopWriteCloser{Writer: &stdoutBuf}, &NopWriteCloser{Writer: stderr})
++	instExpr := fmt.Sprintf(`let imported = import %s; default = if builtins.typeOf imported == "lambda" then imported {} else imported; cfg = default.%s; in cfg.toplevel or cfg.config.system.build.toplevel`, directory, systemAttr)
++	err = runNixCommand(ctx, "nix-instantiate", []string{"-E", instExpr}, &NopWriteCloser{Writer: &stdoutBuf}, &NopWriteCloser{Writer: stderr})
+ 	if err != nil {
+ 		return
+ 	}
+ 
+ 	// This is to get some useful values such as the drvPath, outPath and the machineId
+-	exprTpl := `let imported = import %s; default = if builtins.typeOf imported == "lambda" then imported {} else imported; machineId=if default.%s.config.services.comin.machineId == null then "" else default.%s.config.services.comin.machineId;  in "${default.%s.toplevel.drvPath};${default.%s.toplevel.outPath};${machineId}"`
+-	expr := fmt.Sprintf(exprTpl, directory, systemAttr, systemAttr, systemAttr, systemAttr)
++	exprTpl := `let imported = import %s; default = if builtins.typeOf imported == "lambda" then imported {} else imported; cfg = default.%s; top = cfg.toplevel or cfg.config.system.build.toplevel; machineId = if cfg.config.services.comin.machineId == null then "" else cfg.config.services.comin.machineId; in "${top.drvPath};${top.outPath};${machineId}"`
++	expr := fmt.Sprintf(exprTpl, directory, systemAttr)
+ 
+ 	// --raw is not supported by Lyx and --json doesn't work with Nix...
+ 	err = runNixCommand(ctx, "nix-instantiate", []string{"--strict", "--eval", "-E", expr}, &NopWriteCloser{Writer: &stdoutBuf}, &NopWriteCloser{Writer: stderr})

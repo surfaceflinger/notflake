@@ -5,6 +5,7 @@
     "base16": "github:SenchoPens/base16.nix?ref=main",
     "blahajpl-homepage": "github:blahaj-pl/homepage?ref=main",
     "catppuccin-telegram": "github:catppuccin/telegram?ref=main",
+    "comin": "github:nlewo/comin?ref=main",
     "copyparty": "github:9001/copyparty?ref=hovudstraum",
     "cpp-mcp-src": "https://registry.npmjs.org/cpp-mcp/-/cpp-mcp-1.9.1.tgz",
     "cunny": "github:funnyplanter/CuNNy?ref=master",
@@ -111,6 +112,15 @@
       "hash": "sha256-3LxTt0n4AqbVOnhii9NctzroVZx6fpZBZEZADXMRSAA=",
       "outHash": "sha256-2gbazko7uq1M3lBfHeGjbCIy4rd+O3Q/oAnVEdpImZM="
     },
+    "public": true
+  },
+  "comin": {
+    "type": "github",
+    "owner": "nlewo",
+    "repo": "comin",
+    "rev": "629625145c8a5d6b564323fe68fdad8a694fbb23",
+    "narHash": "sha256-2tEiEticcVJw7YSasYwx93Sb6wIUC4KWVKdJ6af4QiQ=",
+    "lastModified": 1798713510,
     "public": true
   },
   "copyparty": {
