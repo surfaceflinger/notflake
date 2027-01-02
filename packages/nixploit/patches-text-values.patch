@@ -1,0 +1,21 @@
+diff --git i/src/inventory.rs w/src/inventory.rs
+index 71fcfe3..8e716f0 100644
+--- i/src/inventory.rs
++++ w/src/inventory.rs
+@@ -640,6 +640,7 @@ impl Derivation {
+          .structured_attrs
+          .patches
+          .iter()
++         .flat_map(TextValues::strings)
+          .chain(self.env.get("patches"))
+          .flat_map(|patches| patches.split_whitespace())
+       {
+@@ -727,7 +728,7 @@ struct Attributes {
+    version: Option<String>,
+    #[serde(default)]
+    /// Package patch paths.
+-   patches: Vec<String>,
++   patches: Option<TextValues>,
+    #[serde(default, rename = "dontWrapPythonPrograms")]
+    /// Set by every nixpkgs Python package and application builder.
+    python_programs: Option<IgnoredAny>,
