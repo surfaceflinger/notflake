@@ -17,22 +17,16 @@
       programs.schizofox = {
         enable = true;
         package =
-          let
-            unwrapped =
-              inputs.flake-firefox-nightly.packages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-bin.unwrapped;
-          in
-          pkgs.symlinkJoin {
-            inherit (unwrapped)
-              name
-              pname
-              version
-              passthru
-              meta
-              ;
-            paths = [ unwrapped ];
-            # schizofox hardcodes $out/bin/firefox while firefox-esr-bin only ships bin/firefox-esr
-            postBuild = "ln -s firefox-esr $out/bin/firefox";
-          };
+          inputs.flake-firefox-nightly.packages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-bin.unwrapped;
+        # schizofox hardcodes $out/bin/firefox; symlink after wrapFirefox so it copies the real binary
+        wrapFirefox =
+          browser: args:
+          (pkgs.wrapFirefox browser args).overrideAttrs (old: {
+            buildCommand = ''
+              ${old.buildCommand}
+              ln -s ${browser.binaryName} "$out/bin/firefox"
+            '';
+          });
 
         security = {
           sandbox.enable = false;
@@ -40,18 +34,14 @@
           maxTabsUndo = 0;
         };
 
-        wrapperArgs = {
-          # schizofox hardcodes $out/bin/firefox while firefox-esr-bin sets binaryName = "firefox-esr"
-          applicationName = "firefox";
-          extraPolicies = {
-            PromptForDownloadLocation = false;
-            # the boolean policy would also clear cookies and site storage
-            SanitizeOnShutdown = {
-              # clearing history on shutdown wipes sessionstore (open and pinned tabs)
-              History = false;
-              FormData = true;
-              SiteSettings = false;
-            };
+        wrapperArgs.extraPolicies = {
+          PromptForDownloadLocation = false;
+          # the boolean policy would also clear cookies and site storage
+          SanitizeOnShutdown = {
+            # clearing history on shutdown wipes sessionstore (open and pinned tabs)
+            History = false;
+            FormData = true;
+            SiteSettings = false;
           };
         };
 
