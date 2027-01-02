@@ -766,19 +766,33 @@ def plan_build_shards(
                     if dep in drv_meta:
                         stack.append(dep)
 
+        def drv_weight(drv: str) -> int:
+            inputs = drv_meta.get(drv, {}).get("inputDrvs")
+            return max(1, len(inputs)) if isinstance(inputs, (dict, list)) else 1
+
         comp_map: dict[str, list[UncachedDrv]] = {}
         for item in items:
             comp_map.setdefault(find(item.drv), []).append(item)
 
         components = sorted(
             (sorted(comp, key=lambda x: (x.name, x.drv)) for comp in comp_map.values()),
-            key=lambda comp: (-len(comp), comp[0].name),
+            key=lambda comp: (
+                -sum(drv_weight(t.drv) for t in comp),
+                -len(comp),
+                comp[0].name,
+            ),
         )
         num_shards = min(max_shards.get(arch, 2), len(components))
         buckets: list[list[UncachedDrv]] = [[] for _ in range(num_shards)]
+        bucket_weights = [0] * num_shards
         for comp in components:
-            target_idx = min(range(num_shards), key=lambda i: (len(buckets[i]), i))
+            comp_weight = sum(drv_weight(t.drv) for t in comp)
+            target_idx = min(
+                range(num_shards),
+                key=lambda i: (bucket_weights[i], len(buckets[i]), i),
+            )
             buckets[target_idx].extend(comp)
+            bucket_weights[target_idx] += comp_weight
 
         for idx, bucket in enumerate(buckets):
             if not bucket:
@@ -1859,6 +1873,61 @@ def self_test() -> None:
     assert all(m["arch"] != "aarch64-linux" for m in matrix_include)
     assert "x86_64-linux-checks" in shard_plan.shards
     assert any(m["id"] == "x86_64-linux-checks" for m in matrix_include)
+
+    weighted_plan, _ = plan_build_shards(
+        WeatherReport(
+            hosts={"h1": HostWeather(system="x86_64-linux")},
+            uncached_by_arch={
+                "x86_64-linux": [
+                    UncachedDrv(
+                        drv="/nix/store/aaa-heavy1.drv",
+                        name="heavy1",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/bbb-heavy2.drv",
+                        name="heavy2",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/ccc-light1.drv",
+                        name="light1",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/ddd-light2.drv",
+                        name="light2",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                ],
+            },
+        ),
+        {
+            "/nix/store/aaa-heavy1.drv": {
+                "inputDrvs": {f"/nix/store/d{i}.drv": ["out"] for i in range(50)}
+            },
+            "/nix/store/bbb-heavy2.drv": {
+                "inputDrvs": {f"/nix/store/e{i}.drv": ["out"] for i in range(45)}
+            },
+            "/nix/store/ccc-light1.drv": {"inputDrvs": {"/nix/store/f1.drv": ["out"]}},
+            "/nix/store/ddd-light2.drv": {"inputDrvs": {"/nix/store/f2.drv": ["out"]}},
+        },
+        max_shards_by_arch={"x86_64-linux": 2},
+    )
+    weighted_by_drv = {
+        t.drv: s.id
+        for s in weighted_plan.shards.values()
+        if s.mode == "shard"
+        for t in s.targets
+    }
+    assert (
+        weighted_by_drv["/nix/store/aaa-heavy1.drv"]
+        != weighted_by_drv["/nix/store/bbb-heavy2.drv"]
+    )
 
     multi_fail = merge_weather_and_builds(
         WeatherReport(hosts={"h1": HostWeather(system="x86_64-linux")}),
