@@ -39,20 +39,12 @@ in
         settings = {
           includes = [
             {
-              # niri-flake lacks allow-tearing, fullscreen-only vrr, and offscreen-fps; stringify so kdl doesn't emit a typed path
+              # niri-flake lacks allow-tearing; stringify so kdl doesn't emit a typed path
               path = "${pkgs.writeText "niri-window-rules.kdl" ''
                 window-rule {
                     match app-id=r#"^steam_app_"#
                     match app-id=r#"^java$"#
                     allow-tearing true
-                }
-                window-rule {
-                    match app-id=r#"^java$"#
-                    match app-id=r#"^Minecraft"#
-                    offscreen-fps 1
-                }
-                window-rule {
-                    variable-refresh-rate "fullscreen-only"
                 }
               ''}";
             }
@@ -88,6 +80,14 @@ in
               # avoid painting a solid border-colored rect behind CSD windows
               draw-border-with-background = false;
               on-xdg-activate = "set-urgent";
+              variable-refresh-rate = "fullscreen-only";
+            }
+            {
+              matches = [
+                { app-id = "^java$"; }
+                { app-id = "^Minecraft"; }
+              ];
+              offscreen-fps = 1;
             }
             {
               matches = [ { app-id = "^org\\.telegram\\.desktop$"; } ];
