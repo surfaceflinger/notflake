@@ -10,7 +10,7 @@ in
     }:
     lib.optional (user == null) (
       pipe.from "prometheusTargets" [
-        (pipe.collectAll ({ host, ... }: true))
+        (pipe.collectAll ({ host, ... }: host ? name))
         pipe.withProvenance
       ]
     );
