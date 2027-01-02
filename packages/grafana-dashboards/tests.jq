@@ -163,5 +163,33 @@ def check($dashboard; $id; $time; $expected):
       check($caddy; 13; "30s"; [{labels: "{code=\"502\"}", value: 0.1}]),
       check($caddy; 15; "30s"; [{labels: "{exported_host=\"_other\"}", value: 0.1}])
     ]
+  }, {
+    interval: "10s",
+    input_series: [
+      {series: "up{job=\"comin\",host=\"a\"}", values: "1x5"},
+      {series: "up{job=\"comin\",host=\"b\"}", values: "1x5"},
+      {series: "comin_last_eval_failed{job=\"comin\",host=\"a\"}", values: "1x5"},
+      {series: "comin_last_eval_failed{job=\"comin\",host=\"b\"}", values: "0x5"},
+      {series: "comin_last_build_failed{job=\"comin\",host=\"a\"}", values: "1x5"},
+      {series: "comin_last_build_failed{job=\"comin\",host=\"b\"}", values: "0x5"},
+      {series: "comin_last_deployment_failed{job=\"comin\",host=\"a\"}", values: "0x5"},
+      {series: "comin_last_deployment_failed{job=\"comin\",host=\"b\"}", values: "1x5"},
+      {series: "comin_last_fetch_failed{job=\"comin\",host=\"a\",remote_name=\"origin\"}", values: "1x5"},
+      {series: "comin_last_fetch_failed{job=\"comin\",host=\"b\",remote_name=\"origin\"}", values: "0x5"},
+      {series: "comin_need_to_reboot{job=\"comin\",host=\"a\"}", values: "1x5"},
+      {series: "comin_need_to_reboot{job=\"comin\",host=\"b\"}", values: "1x5"},
+      {series: "comin_is_suspended{job=\"comin\",host=\"a\"}", values: "0x5"},
+      {series: "comin_is_suspended{job=\"comin\",host=\"b\"}", values: "0x5"},
+      {series: "comin_fetch_count{job=\"comin\",host=\"a\",remote_name=\"origin\",status=\"succeeded\"}", values: "0+1x4"}
+    ],
+    promql_expr_test: [
+      check($deployments; 1; "40s"; 2),
+      check($deployments; 2; "40s"; 1),
+      check($deployments; 3; "40s"; 1),
+      check($deployments; 4; "40s"; 1),
+      check($deployments; 5; "40s"; 2),
+      check($deployments; 6; "40s"; 0),
+      check($deployments; 8; "40s"; [{labels: "{host=\"a\",status=\"succeeded\"}", value: 4}])
+    ]
   }]
 }

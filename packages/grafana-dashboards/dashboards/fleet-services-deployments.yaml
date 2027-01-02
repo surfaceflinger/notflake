@@ -1,0 +1,206 @@
+title: Fleet / Services / Deployments
+description: Track comin pull-based NixOS evaluations, builds, deployments, and pending reboots.
+tags: [Fleet, Fleet services, Deployments, Comin, Prometheus]
+links:
+  - { title: Overview, type: link, url: /d/fleet-views-overview, keepTime: true }
+  - { title: Host detail, type: link, url: /d/fleet-views-host, keepTime: true }
+  - { title: Scrapes, type: link, url: /d/fleet-services-observability, keepTime: true }
+  - { title: Services, type: dashboards, tags: [Fleet services], asDropdown: true, keepTime: true }
+panels:
+  - id: 1
+    type: stat
+    title: Hosts up
+    gridPos: { h: 4, w: 4, x: 0, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds:
+          steps:
+            - { color: red, value: null }
+            - { color: green, value: 1 }
+    options: &stat
+      colorMode: value
+      graphMode: none
+      textMode: value
+    targets:
+      - expr: sum(up{job="comin"})
+  - id: 2
+    type: stat
+    title: Eval / build failures
+    gridPos: { h: 4, w: 4, x: 4, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: &positiveRed
+          steps:
+            - { color: green, value: null }
+            - { color: red, value: 1 }
+    options: *stat
+    targets:
+      - expr: sum((comin_last_eval_failed{job="comin"} + comin_last_build_failed{job="comin"}) > bool 0)
+  - id: 3
+    type: stat
+    title: Deploy failures
+    gridPos: { h: 4, w: 4, x: 8, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: *positiveRed
+    options: *stat
+    targets:
+      - expr: sum(comin_last_deployment_failed{job="comin"})
+  - id: 4
+    type: stat
+    title: Fetch failures
+    gridPos: { h: 4, w: 4, x: 12, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: *positiveRed
+    options: *stat
+    targets:
+      - expr: sum(comin_last_fetch_failed{job="comin"})
+  - id: 5
+    type: stat
+    title: Needs reboot
+    gridPos: { h: 4, w: 4, x: 16, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: &positiveOrange
+          steps:
+            - { color: green, value: null }
+            - { color: orange, value: 1 }
+    options: *stat
+    targets:
+      - expr: sum(comin_need_to_reboot{job="comin"})
+  - id: 6
+    type: stat
+    title: Suspended
+    gridPos: { h: 4, w: 4, x: 20, y: 0 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        thresholds: *positiveOrange
+    options: *stat
+    targets:
+      - expr: sum(comin_is_suspended{job="comin"})
+  - id: 7
+    type: table
+    title: Host deployment status
+    gridPos: { h: 8, w: 24, x: 0, y: 4 }
+    fieldConfig:
+      defaults:
+        mappings:
+          - type: value
+            options:
+              "0": { text: "no", color: green }
+              "1": { text: "yes", color: orange }
+      overrides:
+        - matcher: { id: byName, options: commit_id }
+          properties:
+            - { id: mappings, value: [] }
+        - matcher: { id: byName, options: status }
+          properties:
+            - { id: mappings, value: [] }
+        - matcher: { id: byName, options: Eval failed }
+          properties:
+            - id: mappings
+              value:
+                - type: value
+                  options:
+                    "0": { text: "ok", color: green }
+                    "1": { text: "failed", color: red }
+        - matcher: { id: byName, options: Build failed }
+          properties:
+            - id: mappings
+              value:
+                - type: value
+                  options:
+                    "0": { text: "ok", color: green }
+                    "1": { text: "failed", color: red }
+        - matcher: { id: byName, options: Deploy failed }
+          properties:
+            - id: mappings
+              value:
+                - type: value
+                  options:
+                    "0": { text: "ok", color: green }
+                    "1": { text: "failed", color: red }
+    targets:
+      - refId: A
+        expr: comin_deployment_info{job="comin"}
+      - refId: B
+        expr: comin_need_to_reboot{job="comin"}
+      - refId: C
+        expr: comin_is_suspended{job="comin"}
+      - refId: D
+        expr: comin_last_eval_failed{job="comin"}
+      - refId: E
+        expr: comin_last_build_failed{job="comin"}
+      - refId: F
+        expr: comin_last_deployment_failed{job="comin"}
+    transformations:
+      - id: merge
+      - id: organize
+        options:
+          excludeByName:
+            Time: true
+            __name__: true
+            instance: true
+            job: true
+            service: true
+            "Value #A": true
+          renameByName:
+            "Value #B": Needs reboot
+            "Value #C": Suspended
+            "Value #D": Eval failed
+            "Value #E": Build failed
+            "Value #F": Deploy failed
+  - id: 8
+    type: timeseries
+    title: Git fetches
+    gridPos: { h: 8, w: 12, x: 0, y: 12 }
+    fieldConfig:
+      defaults:
+        unit: short
+        decimals: 0
+        min: 0
+    targets:
+      - expr: sum by (host, status) (increase(comin_fetch_count{job="comin"}[$__rate_interval]))
+        legendFormat: "{{host}} ({{status}})"
+  - id: 9
+    type: timeseries
+    title: Failure & reboot flags
+    gridPos: { h: 8, w: 12, x: 12, y: 12 }
+    fieldConfig:
+      defaults:
+        unit: none
+        decimals: 0
+        min: 0
+        max: 1
+        custom:
+          drawStyle: line
+          lineInterpolation: stepAfter
+    targets:
+      - refId: A
+        expr: max by (host) (comin_last_fetch_failed{job="comin"})
+        legendFormat: "{{host}} fetch failed"
+      - refId: B
+        expr: max by (host) (comin_last_eval_failed{job="comin"})
+        legendFormat: "{{host}} eval failed"
+      - refId: C
+        expr: max by (host) (comin_last_build_failed{job="comin"})
+        legendFormat: "{{host}} build failed"
+      - refId: D
+        expr: max by (host) (comin_last_deployment_failed{job="comin"})
+        legendFormat: "{{host}} deploy failed"
+      - refId: E
+        expr: max by (host) (comin_need_to_reboot{job="comin"})
+        legendFormat: "{{host}} needs reboot"

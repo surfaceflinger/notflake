@@ -58,6 +58,7 @@ runCommandLocal "grafana-dashboards"
     jaq -ne --slurpfile overview $out/fleet-views-overview.json \
       --slurpfile host $out/fleet-views-host.json \
       --slurpfile caddy $out/fleet-services-caddy.json \
+      --slurpfile deployments $out/fleet-services-deployments.json \
       --slurpfile ipfs $out/fleet-services-ipfs.json \
       --slurpfile snowflake $out/fleet-services-snowflake.json -f ${./tests.jq} > tests.json
     promtool test rules tests.json
