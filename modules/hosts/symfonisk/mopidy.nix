@@ -14,6 +14,25 @@
       pipewire.wantedBy = [ "default.target" ];
     };
 
+    # pygobject3 propagates gobject-introspection.setupHook as a raw path, breaking mopidy's lib.closePropagation
+    nixpkgs.overlays = [
+      (final: prev: {
+        pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+          (_: pyPrev: {
+            pygobject3 = pyPrev.pygobject3.overrideAttrs (old: {
+              propagatedNativeBuildInputs = map (
+                dep:
+                if dep == final.gobject-introspection.setupHook then
+                  final.makeSetupHook { name = "gobject-introspection-setup-hook"; } dep
+                else
+                  dep
+              ) (old.propagatedNativeBuildInputs or [ ]);
+            });
+          })
+        ];
+      })
+    ];
+
     networking.firewall.allowedTCPPorts = [ 8989 ]; # tidal login uses a separate http server
     services.mopidy = {
       enable = true;
