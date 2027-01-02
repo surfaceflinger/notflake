@@ -109,9 +109,19 @@
       xdg.autostart.enable = true;
 
       xdg.mimeApps = {
-        enable = true;
+        enable = false;
         associations.added = config.xdg.mimeApps.defaultApplications;
         defaultApplications = associations;
+      };
+
+      # keep ~/.config/mimeapps.list writable for GUI changes; Nix defaults take precedence
+      xdg.configFile."niri-mimeapps.list".text = lib.generators.toINI { } {
+        "Added Associations" = lib.mapAttrs (
+          _: lib.concatStringsSep ";"
+        ) config.xdg.mimeApps.associations.added;
+        "Default Applications" = lib.mapAttrs (
+          _: lib.concatStringsSep ";"
+        ) config.xdg.mimeApps.defaultApplications;
       };
     };
 }
