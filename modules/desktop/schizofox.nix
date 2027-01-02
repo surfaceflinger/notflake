@@ -1,6 +1,11 @@
 { inputs, ... }: {
   den.aspects.desktop.homeManager =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       c = config.lib.stylix.colors;
     in
@@ -11,6 +16,8 @@
 
       programs.schizofox = {
         enable = true;
+        package =
+          inputs.flake-firefox-nightly.packages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-bin.unwrapped;
 
         security = {
           sandbox.enable = false;

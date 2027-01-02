@@ -11,6 +11,7 @@
     "den": "github:denful/den?ref=main",
     "dont-track-me": "github:dtomvan/dont-track-me.nix?ref=main",
     "ethereum-nix": "github:nix-community/ethereum.nix?ref=main",
+    "flake-firefox-nightly": "github:nix-community/flake-firefox-nightly?ref=master",
     "grafana-asus-openwrt-router": "https://grafana.com/api/dashboards/18153/revisions/4/download",
     "grafana-caddy": "https://grafana.com/api/dashboards/22870/revisions/3/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
@@ -175,6 +176,15 @@
     "lastModified": 1796917855,
     "public": true
   },
+  "flake-firefox-nightly": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "flake-firefox-nightly",
+    "rev": "942d42cca7bc9ea2a3a66409cb2f94e1ce22d702",
+    "narHash": "sha256-sJZ7o+cQbfnNjOi52fniYud5x23pNbxTSevHgeiJI44=",
+    "lastModified": 1798845274,
+    "public": true
+  },
   "flake-parts": {
     "type": "github",
     "owner": "hercules-ci",
@@ -187,9 +197,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "flake-utils",
-    "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
-    "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
-    "lastModified": 1731533236
+    "rev": "cd489559845d81f673a12885576016c65cbe9363",
+    "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
+    "lastModified": 1794427683
   },
   "grafana-asus-openwrt-router": {
     "type": "fixed",
@@ -404,9 +414,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nixpkgs.lib",
-    "rev": "0e79af5e3d4dcfcd676ab5ba3f95d2e3352e078c",
-    "narHash": "sha256-OmshNvn2vupOFpYinLUu+1Dnpu4n7Q5N3ggGVNHpkUI=",
-    "lastModified": 1785031560
+    "rev": "0653d73de16326e148736b2305f00a3a2608bc30",
+    "narHash": "sha256-yml5DJHSunhlJ4S3e7/liUZ1Zjj8PFlSLnaqtFojxWg=",
+    "lastModified": 1798343037
   },
   "nixploit": {
     "type": "github",
