@@ -69,24 +69,9 @@
     "type": "github",
     "owner": "SenchoPens",
     "repo": "base16.nix",
-    "rev": "6f25db30fd031b5e4abc4731d538e76c2e268b4e",
-    "narHash": "sha256-qIsgj5RJTE4zb3TEvX2hYAOowtt4K7ZXYz/4dQiNXIw=",
-    "lastModified": 1792239470,
-    "patched": {
-      "path": "/nix/store/vyic0rais5qwj3scwazkywx3r0syjjja-source",
-      "narHash": "sha256-EUAbuH0ytjCyLlI9GuCzsT/jkGNOZcf/jFCs9vNtSbI=",
-      "lastModified": 1792239470,
-      "patches": [
-        {
-          "source": "https://github.com/SenchoPens/base16.nix/pull/28",
-          "url": "https://github.com/SenchoPens/base16.nix/pull/28",
-          "file": "patches/base16/pr-28.patch",
-          "sha256": "2888a8cce5b7dad506a5b555c3beaf538f14b93a4dc37cbb79b147cf0e2a5ab7",
-          "head": "6ee80ab4147cf8ffd287f44b4161240cdda38fe6"
-        }
-      ],
-      "diff": "57eaf37643cec9e40afd05f0d85f736609ac6f52cfdfcb3749408de89eaacfcc"
-    }
+    "rev": "7ed393d29d232dc345046ad5664a98ba4547df1c",
+    "narHash": "sha256-EUAbuH0ytjCyLlI9GuCzsT/jkGNOZcf/jFCs9vNtSbI=",
+    "lastModified": 1798901358
   },
   "blahajpl-homepage": {
     "type": "github",
@@ -118,9 +103,9 @@
     "type": "github",
     "owner": "nlewo",
     "repo": "comin",
-    "rev": "629625145c8a5d6b564323fe68fdad8a694fbb23",
-    "narHash": "sha256-2tEiEticcVJw7YSasYwx93Sb6wIUC4KWVKdJ6af4QiQ=",
-    "lastModified": 1798713510,
+    "rev": "e36e84a532768e2d7bb41a2e39db039a6a294b59",
+    "narHash": "sha256-K4XCaoHgzO1O/XZSHlp5H9wVvzoBzTeFAiIt3QoxVb4=",
+    "lastModified": 1798904882,
     "public": true
   },
   "copyparty": {
@@ -181,9 +166,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "ethereum.nix",
-    "rev": "f4f954e3b7985b7de608ab1d2c94f75f5aef73a0",
-    "narHash": "sha256-fcULJtPDcW0+sMKScqxbkXajg3Znia/0jdYg8Mm6wYM=",
-    "lastModified": 1796917855,
+    "rev": "500facadbe10cb94ec7f2feb4b97b528aa108196",
+    "narHash": "sha256-c6DuCwqDCYhbrasmygETe9RK2fEi1fLvr1/aqqygreI=",
+    "lastModified": 1798905470,
     "public": true
   },
   "flake-firefox-nightly": {
@@ -301,9 +286,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "llm-agents.nix",
-    "rev": "04dafa689d251a4fcd2abc9d1d34b6cc4d30d351",
-    "narHash": "sha256-j31GPWl4Tyz9WfWDKSb5J6Tr+FOHHXODh46CWZZ0WEM=",
-    "lastModified": 1798866774,
+    "rev": "63ee6d990d1cd28e4c58f75ae83eaee81b8895e7",
+    "narHash": "sha256-KoGdUy7yhind5iGxERfzWf0Xg4O/xy1XyJ5m445ZOnk=",
+    "lastModified": 1798889785,
     "public": true
   },
   "monero-banlist": {
@@ -345,9 +330,9 @@
     "type": "github",
     "owner": "epireyn",
     "repo": "niri-flake",
-    "rev": "2e00095c0f38960c43a3e2bded5be9f926d55608",
-    "narHash": "sha256-IAvV1N4yXL7aA4wpoXi+OgVtSzh8+Ji1ttfK+SZo7Io=",
-    "lastModified": 1798841881,
+    "rev": "0771824902bfb71e4f96f9bee1b70ad0c890759f",
+    "narHash": "sha256-voEJ2QA1KPIZxofRu8vGBdiBpc3QmT8EEabTZA6lJd4=",
+    "lastModified": 1798898053,
     "public": true
   },
   "nix-index-database": {
@@ -509,9 +494,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "stylix",
-    "rev": "4da0388198620721f0ea4df2f6a92e2869edf1df",
-    "narHash": "sha256-GAGyk1V+HICNOTTehsgzui7J4S6xGE3IhE05MZ164hg=",
-    "lastModified": 1798832451,
+    "rev": "b875340627aee2f5c88403a87f3d9ebdde624d82",
+    "narHash": "sha256-EU63JNF3lRsSyiAYPaFlMEPhWgTzb8n0CpnbqgNsamI=",
+    "lastModified": 1798896105,
     "public": true
   },
   "tgexpiry": {
