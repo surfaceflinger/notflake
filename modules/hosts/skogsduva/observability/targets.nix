@@ -1,4 +1,4 @@
-{
+{ den, ... }: {
   den.aspects.skogsduva.nixos =
     { config, lib, ... }:
     let
@@ -10,16 +10,25 @@
         host = config.networking.hostName;
       };
 
-      telemetry = {
-        blahaj = "workstation";
-        jattelik = "server";
-        skogsduva = "server";
-      };
-      telemetryHosts = builtins.attrNames telemetry;
-      nodeRoles = telemetry // {
-        _gateway = "router";
-        sucrose = "agent";
-      };
+      hosts = lib.concatMapAttrs (_: lib.id) den.hosts;
+      hostsWith = pred: hosts |> lib.filterAttrs (_: pred) |> builtins.attrNames;
+
+      telemetryHosts = hostsWith (h: h.hasAspect den.aspects.telemetry);
+      laptopHosts = hostsWith (
+        h: h.hasAspect den.aspects.telemetry.node && h.hasAspect den.aspects.laptop
+      );
+      caddyHosts = hostsWith (h: h.hasAspect den.aspects.telemetry && h.hasAspect den.aspects.www);
+      smartctlHosts = hostsWith (h: h.hasAspect den.aspects.telemetry && !(h.hasAspect den.aspects.vm));
+      nodeRoles =
+        (
+          hosts
+          |> lib.filterAttrs (_: h: h.hasAspect den.aspects.telemetry)
+          |> lib.mapAttrs (_: h: if h.hasAspect den.aspects.server then "server" else "workstation")
+        )
+        // {
+          _gateway = "router";
+          sucrose = "agent";
+        };
 
       # dashboards join exporters on host, even when the scrape address is loopback
       target = port: host: labels: {
@@ -48,17 +57,12 @@
             scrape_interval = "60s";
           }
         )
-        (
-          job "node-laptop" nodePort [ "djungelskog" "sjorapport" ] { role = "laptop"; }
-          // {
-            scrape_interval = "60s";
-          }
-        )
+        (job "node-laptop" nodePort laptopHosts { role = "laptop"; } // { scrape_interval = "60s"; })
         (job "json_exporter" jsonExporter.port [ jsonExporter.listenAddress ] local)
-        (job "caddy" 2019 telemetryHosts { service = "caddy"; })
+        (job "caddy" 2019 caddyHosts { service = "caddy"; })
         (job "gotosocial" 2020 [ "jattelik" ] { service = "gotosocial"; })
         (job "chrony" prom.exporters.chrony.port telemetryHosts { })
-        (job "smartctl" prom.exporters.smartctl.port [ "blahaj" "skogsduva" ] { })
+        (job "smartctl" prom.exporters.smartctl.port smartctlHosts { })
         (job "zfs" prom.exporters.zfs.port telemetryHosts { })
         (job "kubo" 2021 [ "jattelik" ] { service = "ipfs"; })
         (
