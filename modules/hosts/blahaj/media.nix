@@ -18,7 +18,7 @@ in
       {
         services.minidlna = {
           enable = true;
-          package = self.packages.${pkgs.stdenv.hostPlatform.system}.minidlna-patched;
+          package = self.packages.${pkgs.stdenv.hostPlatform.system}.minidlna;
           settings = {
             network_interface = lib.concatStringsSep "," lan;
             inotify = "yes";

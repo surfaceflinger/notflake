@@ -11,7 +11,7 @@
     inherit (self.packages.${pkgs.stdenv.hostPlatform.system})
       cpp-mcp
       grafana-dashboards
-      minidlna-patched
+      minidlna
       swift-backup
       ;
   };

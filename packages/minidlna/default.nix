@@ -1,5 +1,5 @@
-{ minidlna }:
-minidlna.overrideAttrs (old: {
+{ pkgs }:
+pkgs.minidlna.overrideAttrs (old: {
   patches = (old.patches or [ ]) ++ [ ./cancel-notify.patch ];
   doCheck = true;
   checkPhase = ''

@@ -26,7 +26,7 @@
 
       services.ethereum.erigon.mainnet = {
         enable = true;
-        package = self.packages.${pkgs.stdenv.hostPlatform.system}.erigon-patched;
+        package = self.packages.${pkgs.stdenv.hostPlatform.system}.erigon;
 
         settings = {
           chain = "mainnet";
