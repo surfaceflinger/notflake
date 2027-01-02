@@ -17,19 +17,99 @@ concurrency:
 
 jobs:
   update:
-    name: Update pins and diff closures
+    name: Update pins and plan builds
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read # detect evicted hestia cache packs
     outputs:
       changed: ${{ steps.update.outputs.changed }}
+      build_matrix: ${{ steps.update.outputs.build_matrix }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Install Nix
+        uses: NixOS/nix-installer-action@a327cb1833c3e1477682d112e58a40b219d22b78 # v1.1.1
+        with:
+          extra-conf: |
+            extra-experimental-features = nix-command flakes pipe-operators
+            extra-substituters = https://surfaceflinger-notflake.cachix.org
+            extra-trusted-public-keys = surfaceflinger-notflake.cachix.org-1:AaQ6TyiC0jI4Acg4EexZMDGfa0b7EXsqQq1h3gmTyzM=
+
+      - name: Start Hestia binary cache
+        uses: Mic92/hestia@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
+        with:
+          upstream-cache-filter: true
+
+      - name: Bootstrap tack
+        run: |
+          set -euo pipefail
+          NIXPKGS_REV="$(jq -r .nixpkgs.rev .tack/pins.lock.json)"
+          if [[ ! "$NIXPKGS_REV" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "invalid nixpkgs rev: $NIXPKGS_REV" >&2
+            exit 1
+          fi
+          TACK_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack")"
+          echo "${TACK_OUT}/bin" >> "$GITHUB_PATH"
+
+      - name: Update pins and plan build shards
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp .tack/pins.lock.json /tmp/old-pins.lock.json
+          tack update
+
+          if git diff --quiet .tack; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "build_matrix={\"include\":[]}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          tack materialize
+
+          mkdir -p /tmp/update-artifacts
+          ./scripts/pin-update-report.py plan --out-dir /tmp/update-artifacts
+          cp /tmp/old-pins.lock.json /tmp/update-artifacts/old-pins.lock.json
+          cp -a .tack /tmp/update-artifacts/tack
+          rm -rf /tmp/update-artifacts/tack/patched
+          echo "build_matrix=$(jq -c . /tmp/update-artifacts/matrix.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload update artifacts
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-artifacts
+          path: /tmp/update-artifacts
+          retention-days: 1
+
+  analyze:
+    name: Diff closures and scan CVEs
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read # detect evicted hestia cache packs
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download update artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update-artifacts
+          path: /tmp/in
 
       - name: Install Nix
         uses: NixOS/nix-installer-action@a327cb1833c3e1477682d112e58a40b219d22b78 # v1.1.1
@@ -52,71 +132,37 @@ jobs:
             echo "invalid nixpkgs rev: $NIXPKGS_REV" >&2
             exit 1
           fi
-          TACK_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack")"
-          DIX_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#dix")"
-          echo "${TACK_OUT}/bin" >> "$GITHUB_PATH"
-          echo "${DIX_OUT}/bin" >> "$GITHUB_PATH"
+          readarray -t TOOL_OUTS < <(
+            nix build --no-link --print-out-paths \
+              "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack" \
+              "github:NixOS/nixpkgs/${NIXPKGS_REV}#dix"
+          )
+          for out in "${TOOL_OUTS[@]}"; do
+            echo "${out}/bin" >> "$GITHUB_PATH"
+          done
 
-      - name: Update pins and compute diffs
-        id: update
+      - name: Compute diffs and scan CVEs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp .tack/pins.lock.json /tmp/old-pins.lock.json
           tack materialize
+          ./scripts/pin-update-report.py eval-hosts --out /tmp/old-hosts.json
 
-          HOSTS_JSON="$(nix eval --json -f . --apply builtins.attrNames nixosConfigurations)"
-          readarray -t HOSTS < <(jq -r '.[]' <<< "$HOSTS_JSON")
-
-          eval_host() {
-            local host="$1"
-            local out_drv=""
-            local sys=""
-            local err_file
-            err_file="$(mktemp)"
-            if out_drv="$(nix eval --raw -f . "nixosConfigurations.${host}.config.system.build.toplevel.drvPath" 2>"$err_file")"; then
-              sys="$(nix eval --raw -f . "nixosConfigurations.${host}.pkgs.stdenv.hostPlatform.system" 2>/dev/null || true)"
-              jq -n --arg drv "$out_drv" --arg sys "$sys" '{drv: $drv, system: (if $sys == "" then null else $sys end), error: null}'
-            else
-              jq -n --arg err "$(tail -n 40 "$err_file")" '{drv: null, system: null, error: $err}'
-            fi
-            rm -f "$err_file"
-          }
-
-          declare -A OLD_RESULTS=()
-          for host in "${HOSTS[@]}"; do
-            OLD_RESULTS["$host"]="$(eval_host "$host")"
-          done
-
-          tack update
-
-          if git diff --quiet .tack; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          rm -rf .tack
+          cp -a /tmp/in/tack .tack
           tack materialize
+          ./scripts/pin-update-report.py eval-hosts --out /tmp/new-hosts.json
 
-          HOSTS_FILE="/tmp/hosts.json"
-          echo '{}' > "$HOSTS_FILE"
-          for host in "${HOSTS[@]}"; do
-            old_json="${OLD_RESULTS[$host]}"
-            new_json="$(eval_host "$host")"
-            merged="$(jq -n \
-              --argjson old "$old_json" \
-              --argjson new "$new_json" \
-              '{
-                old_drv: $old.drv,
-                new_drv: $new.drv,
-                system: ($new.system // $old.system),
-                error: ($old.error // $new.error)
-              }')"
-            tmp_hosts="$(mktemp)"
-            jq --arg host "$host" --argjson entry "$merged" '.[$host] = $entry' "$HOSTS_FILE" > "$tmp_hosts"
-            mv "$tmp_hosts" "$HOSTS_FILE"
-          done
+          jq -n \
+            --slurpfile old /tmp/old-hosts.json \
+            --slurpfile new /tmp/new-hosts.json \
+            '($old[0] + $new[0]) | keys | map(. as $h | {($h): {
+              old_drv: $old[0][$h].drv,
+              new_drv: $new[0][$h].drv,
+              system: ($new[0][$h].system // $old[0][$h].system),
+              error: ($old[0][$h].error // $new[0][$h].error)
+            }}) | add // {}' > /tmp/hosts.json
 
           NIXPLOIT_ARGS=()
           if NIXPLOIT_OUT="$(nix build --no-link --print-out-paths -f . packages.x86_64-linux.nixploit)" \
@@ -126,42 +172,36 @@ jobs:
             echo "::warning::nixploit build or feed update failed; continuing without CVE scan"
           fi
 
-          mkdir -p /tmp/update-artifacts
-          ./scripts/pin-update-report.py report \
-            --old-lock /tmp/old-pins.lock.json \
+          mkdir -p /tmp/analyze-artifacts
+          ./scripts/pin-update-report.py analyze \
+            --old-lock /tmp/in/old-pins.lock.json \
             --new-lock .tack/pins.lock.json \
-            --hosts-json "$HOSTS_FILE" \
+            --hosts-json /tmp/hosts.json \
             --dix "$(command -v dix)" \
             "${NIXPLOIT_ARGS[@]}" \
-            --out-dir /tmp/update-artifacts
-          cp -a .tack /tmp/update-artifacts/tack
-          rm -rf /tmp/update-artifacts/tack/patched
+            --out-dir /tmp/analyze-artifacts
 
-      - name: Upload update artifacts
-        if: steps.update.outputs.changed == 'true'
+      - name: Upload analyze artifacts
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update-artifacts
-          path: /tmp/update-artifacts
+          name: analyze-artifacts
+          path: /tmp/analyze-artifacts
+          if-no-files-found: ignore
           retention-days: 1
 
   build-uncached:
-    name: Build uncached derivations (${{ matrix.arch }})
+    name: Build (${{ matrix.id }})
     needs: update
     if: needs.update.outputs.changed == 'true'
     permissions:
       contents: read
       actions: read # detect evicted hestia cache packs
     continue-on-error: true
-    timeout-minutes: 300
+    timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64-linux
-            runner: ubuntu-latest
-          - arch: aarch64-linux
-            runner: ubuntu-24.04-arm
+      matrix: ${{ fromJson(needs.update.outputs.build_matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Download update artifacts
@@ -170,34 +210,21 @@ jobs:
           name: update-artifacts
           path: /tmp/in
 
-      - name: Check for uncached derivations
-        id: check
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/out
-          COUNT="$(jq --arg arch "$ARCH" '(.uncached_by_arch[$arch] // []) | length' /tmp/in/weather.json)"
-          if [[ "$COUNT" -gt 0 || "$ARCH" == "x86_64-linux" ]]; then
-            echo "has_builds=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_builds=false" >> "$GITHUB_OUTPUT"
-            jq -n --arg arch "$ARCH" '{arch: $arch, total: 0, passed: [], failed: []}' > "/tmp/out/build-results-${ARCH}.json"
-          fi
-
       - name: Checkout repository
-        if: steps.check.outputs.has_builds == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Free runner disk space
-        if: steps.check.outputs.has_builds == 'true'
+        if: matrix.mode == 'shard'
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /usr/local/lib/android &
+          sudo rm -rf /opt/ghc &
+          sudo rm -rf /opt/hostedtoolcache/CodeQL &
+          wait
 
       - name: Install Nix
-        if: steps.check.outputs.has_builds == 'true'
         uses: NixOS/nix-installer-action@a327cb1833c3e1477682d112e58a40b219d22b78 # v1.1.1
         with:
           extra-conf: |
@@ -208,17 +235,16 @@ jobs:
             cores = 0
 
       - name: Start Hestia binary cache
-        if: steps.check.outputs.has_builds == 'true'
         uses: Mic92/hestia@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
         with:
           upstream-cache-filter: true
 
       - name: Build uncached derivations
-        if: steps.check.outputs.has_builds == 'true'
         env:
-          ARCH: ${{ matrix.arch }}
+          SHARD_ID: ${{ matrix.id }}
         run: |
           set -euo pipefail
+          mkdir -p /tmp/out
           rm -rf .tack
           cp -a /tmp/in/tack .tack
           NIXPKGS_REV="$(jq -r .nixpkgs.rev .tack/pins.lock.json)"
@@ -226,29 +252,29 @@ jobs:
             echo "invalid nixpkgs rev: $NIXPKGS_REV" >&2
             exit 1
           fi
-          TACK_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack")"
-          ROM_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#rom")"
+          readarray -t TOOL_OUTS < <(
+            nix build --no-link --print-out-paths \
+              "github:NixOS/nixpkgs/${NIXPKGS_REV}#tack" \
+              "github:NixOS/nixpkgs/${NIXPKGS_REV}#rom"
+          )
+          TACK_OUT="${TOOL_OUTS[0]}"
+          ROM_OUT="${TOOL_OUTS[1]}"
           "${TACK_OUT}/bin/tack" materialize
-          CHECK_ARGS=()
-          if [[ "$ARCH" == "x86_64-linux" ]]; then
-            CHECK_ARGS=(--include-checks)
-          fi
           ./scripts/pin-update-report.py check-builds \
-            --weather-json /tmp/in/weather.json \
-            --arch "$ARCH" \
+            --shards-json /tmp/in/shards.json \
+            --shard-id "$SHARD_ID" \
             --rom "${ROM_OUT}/bin/rom" \
-            --build-timeout 16800 \
-            "${CHECK_ARGS[@]}" \
-            --out "/tmp/out/build-results-${ARCH}.json"
+            --build-timeout 9600 \
+            --out "/tmp/out/build-results-${SHARD_ID}.json"
 
       - name: Push host runtime outputs to Cachix
-        if: always() && steps.check.outputs.has_builds == 'true'
+        if: always() && matrix.mode == 'shard'
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          ARCH: ${{ matrix.arch }}
+          SHARD_ID: ${{ matrix.id }}
         run: |
           set -euo pipefail
-          RESULTS="/tmp/out/build-results-${ARCH}.json"
+          RESULTS="/tmp/out/build-results-${SHARD_ID}.json"
           if [[ -z "${CACHIX_AUTH_TOKEN}" || ! -s "$RESULTS" ]]; then
             exit 0
           fi
@@ -281,14 +307,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build-results-${{ matrix.arch }}
-          path: /tmp/out/build-results-${{ matrix.arch }}.json
+          name: build-results-${{ matrix.id }}
+          path: /tmp/out/build-results-${{ matrix.id }}.json
           if-no-files-found: ignore
           retention-days: 1
 
   summarize:
     name: Summarize moved pins and diagnose failures
-    needs: [update, build-uncached]
+    needs: [update, analyze, build-uncached]
     if: always() && needs.update.result == 'success' && needs.update.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -309,18 +335,19 @@ jobs:
           name: update-artifacts
           path: /tmp/in
 
-      - name: Download x86_64 build results
+      - name: Download analyze artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          name: build-results-x86_64-linux
-          path: /tmp/builds
+          name: analyze-artifacts
+          path: /tmp/in
 
-      - name: Download aarch64 build results
+      - name: Download build results
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          name: build-results-aarch64-linux
+          pattern: build-results-*
+          merge-multiple: true
           path: /tmp/builds
 
       - name: Install Nix
@@ -368,6 +395,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           UPDATE_RESULT: ${{ needs.update.result }}
+          ANALYZE_RESULT: ${{ needs.analyze.result }}
           BUILD_RESULT: ${{ needs.build-uncached.result }}
           WEATHER_OUTCOME: ${{ steps.weather.outcome }}
           RUN_ID: ${{ github.run_id }}
@@ -387,11 +415,13 @@ jobs:
           fi
           jq -n \
             --arg update_result "$UPDATE_RESULT" \
+            --arg analyze_result "$ANALYZE_RESULT" \
             --arg build_result "$BUILD_RESULT" \
             --arg weather_outcome "$WEATHER_OUTCOME" \
             --argjson failed_jobs "$FAILED_JOBS" \
             '{
               update_result: $update_result,
+              analyze_result: $analyze_result,
               build_uncached_result: $build_result,
               weather_outcome: $weather_outcome,
               failed_jobs: $failed_jobs
@@ -409,6 +439,11 @@ jobs:
           mkdir -p /tmp/out
           if [[ -z "${OPENCODE_API_KEY}" ]]; then
             printf '_Skipped: OPENCODE_GO_API_KEY secret is not configured._\n' > /tmp/out/pin-summary.md
+            exit 0
+          fi
+
+          if [[ ! -s /tmp/in/pin-changes.json ]]; then
+            printf '_Skipped: analyze artifacts unavailable._\n' > /tmp/out/pin-summary.md
             exit 0
           fi
 
@@ -448,7 +483,7 @@ jobs:
 
   open-pr:
     name: Open update pull request
-    needs: [update, build-uncached, summarize]
+    needs: [update, analyze, build-uncached, summarize]
     if: always() && needs.update.result == 'success' && needs.update.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -467,6 +502,13 @@ jobs:
         with:
           name: update-artifacts
           path: /tmp/artifacts
+
+      - name: Download analyze artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: analyze-artifacts
+          path: /tmp/analyze
 
       - name: Download weather report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -519,15 +561,27 @@ jobs:
             echo ""
             echo "## Security scan (nixploit)"
             echo ""
-            cat /tmp/artifacts/nixploit.md
+            if [[ -s /tmp/analyze/nixploit.md ]]; then
+              cat /tmp/analyze/nixploit.md
+            else
+              echo "_Security scan unavailable._"
+            fi
             echo ""
             echo "## Input updates"
             echo ""
-            cat /tmp/artifacts/pin-table.md
+            if [[ -s /tmp/analyze/pin-table.md ]]; then
+              cat /tmp/analyze/pin-table.md
+            else
+              echo "_Input update table unavailable._"
+            fi
             echo ""
             echo "## Closure diff (dix)"
             echo ""
-            cat /tmp/artifacts/dix-diff.md
+            if [[ -s /tmp/analyze/dix-diff.md ]]; then
+              cat /tmp/analyze/dix-diff.md
+            else
+              echo "_Closure diff unavailable._"
+            fi
           } > /tmp/pr-body-full.md
 
           if [[ "$(wc -c < /tmp/pr-body-full.md)" -gt 60000 ]]; then

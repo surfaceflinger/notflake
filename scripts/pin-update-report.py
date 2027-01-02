@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
@@ -81,6 +82,19 @@ class HostWeather(BaseModel):
 class WeatherReport(BaseModel):
     hosts: dict[str, HostWeather]
     uncached_by_arch: dict[str, list[UncachedDrv]] = Field(default_factory=dict)
+
+
+class BuildShard(BaseModel):
+    id: str
+    arch: str
+    runner: str
+    mode: Literal["shard", "checks"] = "shard"
+    hosts: list[str] = Field(default_factory=list)
+    targets: list[UncachedDrv] = Field(default_factory=list)
+
+
+class ShardPlan(BaseModel):
+    shards: dict[str, BuildShard] = Field(default_factory=dict)
 
 
 class BuildItem(BaseModel):
@@ -206,6 +220,7 @@ def diff_locks(
     }
 
     moved: list[PinMove] = []
+    commit_tasks: list[tuple[int, str, str, str, str]] = []
     for name in sorted(set(old_pins) | set(new_pins)):
         old_entry = old_pins.get(name)
         new_entry = new_pins.get(name)
@@ -242,15 +257,13 @@ def diff_locks(
 
         pin_type = new_entry.get("type")
         compare_url = new_entry.get("url")
-        total_commits: int | None = None
-        commits: list[CommitEntry] = []
 
         if pin_type == "github" and old_entry.get("rev") and new_entry.get("rev"):
             owner, repo = new_entry["owner"], new_entry["repo"]
             compare_url = f"https://github.com/{owner}/{repo}/compare/{old_entry['rev']}...{new_entry['rev']}"
             if fetch_commits:
-                total_commits, commits = fetch_github_commits(
-                    owner, repo, old_entry["rev"], new_entry["rev"]
+                commit_tasks.append(
+                    (len(moved), owner, repo, old_entry["rev"], new_entry["rev"])
                 )
 
         moved.append(
@@ -263,10 +276,20 @@ def diff_locks(
                 new_rev=new_id,
                 new_date=format_date(new_entry.get("lastModified")),
                 compare_url=compare_url,
-                total_commits=total_commits,
-                commits=commits,
             )
         )
+
+    if commit_tasks:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = {
+                idx: pool.submit(fetch_github_commits, owner, repo, old_rev, new_rev)
+                for idx, owner, repo, old_rev, new_rev in commit_tasks
+            }
+            for idx, fut in futures.items():
+                total_commits, commits = fut.result()
+                moved[idx] = moved[idx].model_copy(
+                    update={"total_commits": total_commits, "commits": commits}
+                )
 
     return moved
 
@@ -386,9 +409,27 @@ def render_diff_lines(entries: list[tuple[str, str, str]]) -> str:
     )
 
 
+def _run_dix_diff(
+    dix_bin: str, old_drv: str, new_drv: str
+) -> tuple[list[tuple[str, str, str]] | None, str | None]:
+    res = subprocess.run(
+        [dix_bin, "diff", "--output=json", old_drv, new_drv],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return None, (res.stderr or res.stdout or "dix failed").strip()
+    try:
+        return normalize_dix_diffs(json.loads(res.stdout).get("diffs", [])), None
+    except json.JSONDecodeError as exc:
+        return None, f"invalid dix JSON output: {exc}"
+
+
 def build_dix_diff(hosts: dict, dix_bin: str) -> str:
     host_diffs: dict[str, list[tuple[str, str, str]]] = {}
     errors: dict[str, str] = {}
+    diff_tasks: list[tuple[str, str, str]] = []
 
     for host in sorted(hosts):
         info = hosts[host]
@@ -402,22 +443,20 @@ def build_dix_diff(hosts: dict, dix_bin: str) -> str:
         if old_drv == new_drv:
             host_diffs[host] = []
             continue
+        diff_tasks.append((host, old_drv, new_drv))
 
-        res = subprocess.run(
-            [dix_bin, "diff", "--output=json", old_drv, new_drv],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if res.returncode != 0:
-            errors[host] = (res.stderr or res.stdout or "dix failed").strip()
-            continue
-        try:
-            host_diffs[host] = normalize_dix_diffs(
-                json.loads(res.stdout).get("diffs", [])
-            )
-        except json.JSONDecodeError as exc:
-            errors[host] = f"invalid dix JSON output: {exc}"
+    if diff_tasks:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {
+                host: pool.submit(_run_dix_diff, dix_bin, old_drv, new_drv)
+                for host, old_drv, new_drv in diff_tasks
+            }
+            for host, fut in futures.items():
+                diff_entries, err = fut.result()
+                if err is not None:
+                    errors[host] = err
+                else:
+                    host_diffs[host] = diff_entries or []
 
     shared, shared_subsets, host_only = split_host_diffs(host_diffs)
     sections = ["### Shared across all hosts", ""]
@@ -533,9 +572,56 @@ def show_derivations(drvs: list[str]) -> dict[str, dict]:
     return result
 
 
-def collect_weather(hosts: dict) -> WeatherReport:
+def _eval_single_host(host: str) -> dict:
+    res = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--json",
+            "-f",
+            ".",
+            "--apply",
+            "c: { drv = c.config.system.build.toplevel.drvPath; system = c.pkgs.stdenv.hostPlatform.system; }",
+            f"nixosConfigurations.{host}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return {"drv": None, "system": None, "error": tail_lines(res.stderr, 40)}
+    try:
+        data = json.loads(res.stdout)
+        return {
+            "drv": data.get("drv"),
+            "system": data.get("system"),
+            "error": None,
+        }
+    except json.JSONDecodeError as exc:
+        return {"drv": None, "system": None, "error": f"invalid eval JSON: {exc}"}
+
+
+def eval_hosts(hosts: list[str], max_workers: int = 3) -> dict[str, dict]:
+    if not hosts:
+        return {}
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        futures = {host: pool.submit(_eval_single_host, host) for host in sorted(hosts)}
+        return {host: fut.result() for host, fut in futures.items()}
+
+
+def _dry_run_host(new_drv: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["nix", "build", "--dry-run", f"{new_drv}^*"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _collect_weather_with_meta(hosts: dict) -> tuple[WeatherReport, dict[str, dict]]:
     host_weather: dict[str, HostWeather] = {}
     by_arch: dict[str, dict[str, UncachedDrv]] = {}
+    dry_run_targets: dict[str, tuple[str, str | None]] = {}
 
     for host in sorted(hosts):
         info = hosts[host]
@@ -546,48 +632,63 @@ def collect_weather(hosts: dict) -> WeatherReport:
                 error=info.get("error") or "missing new derivation path",
             )
             continue
+        dry_run_targets[host] = (new_drv, info.get("system"))
 
-        top_meta = show_derivations([new_drv]).get(normalize_drv_path(new_drv), {})
-        host_system = info.get("system") or top_meta.get("system")
+    dry_run_results: dict[str, subprocess.CompletedProcess[str]] = {}
+    if dry_run_targets:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {
+                host: pool.submit(_dry_run_host, new_drv)
+                for host, (new_drv, _) in dry_run_targets.items()
+            }
+            for host, fut in futures.items():
+                dry_run_results[host] = fut.result()
 
-        res = subprocess.run(
-            ["nix", "build", "--dry-run", f"{new_drv}^*"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    parsed_by_host: dict[str, tuple[str, list[str]]] = {}
+    unique_drvs: set[str] = set()
+    for host, (new_drv, known_system) in sorted(dry_run_targets.items()):
+        if not known_system:
+            unique_drvs.add(normalize_drv_path(new_drv))
+        res = dry_run_results[host]
         if res.returncode != 0:
             host_weather[host] = HostWeather(
-                system=host_system,
+                system=known_system,
                 error=(res.stderr or res.stdout or "dry-run failed").strip(),
             )
             continue
-
         fetched_summary, build_drvs = parse_dry_run(res.stderr)
+        parsed_by_host[host] = (fetched_summary, build_drvs)
+        for drv_path in build_drvs:
+            unique_drvs.add(normalize_drv_path(drv_path))
+
+    drv_meta = show_derivations(sorted(unique_drvs)) if unique_drvs else {}
+
+    for host, (fetched_summary, build_drvs) in sorted(parsed_by_host.items()):
+        new_drv, known_system = dry_run_targets[host]
+        top_meta = drv_meta.get(normalize_drv_path(new_drv), {})
+        host_system = known_system or top_meta.get("system")
         trivial_count = 0
         uncached: list[UncachedDrv] = []
-        if build_drvs:
-            shown = show_derivations(build_drvs)
-            for drv_path in build_drvs:
-                norm_path = normalize_drv_path(drv_path)
-                meta = shown.get(norm_path)
-                if not meta:
-                    continue
-                if is_trivial_derivation(meta):
-                    trivial_count += 1
-                    continue
-                arch = meta.get("system", host_system)
-                item = UncachedDrv(
-                    drv=norm_path, name=meta.get("name", norm_path), system=arch
-                )
-                uncached.append(item)
-                bucket = by_arch.setdefault(arch or "unknown", {})
-                existing = bucket.get(norm_path)
-                if existing:
-                    if host not in existing.hosts:
-                        existing.hosts.append(host)
-                else:
-                    bucket[norm_path] = item.model_copy(update={"hosts": [host]})
+        for drv_path in build_drvs:
+            norm_path = normalize_drv_path(drv_path)
+            meta = drv_meta.get(norm_path)
+            if not meta:
+                continue
+            if is_trivial_derivation(meta):
+                trivial_count += 1
+                continue
+            arch = meta.get("system", host_system)
+            item = UncachedDrv(
+                drv=norm_path, name=meta.get("name", norm_path), system=arch
+            )
+            uncached.append(item)
+            bucket = by_arch.setdefault(arch or "unknown", {})
+            existing = bucket.get(norm_path)
+            if existing:
+                if host not in existing.hosts:
+                    existing.hosts.append(host)
+            else:
+                bucket[norm_path] = item.model_copy(update={"hosts": [host]})
 
         host_weather[host] = HostWeather(
             system=host_system,
@@ -600,20 +701,134 @@ def collect_weather(hosts: dict) -> WeatherReport:
         arch: sorted(items.values(), key=lambda x: (x.name, x.drv))
         for arch, items in sorted(by_arch.items())
     }
-    return WeatherReport(hosts=host_weather, uncached_by_arch=uncached_by_arch)
+    return (
+        WeatherReport(hosts=host_weather, uncached_by_arch=uncached_by_arch),
+        drv_meta,
+    )
+
+
+def collect_weather(hosts: dict) -> WeatherReport:
+    weather, _ = _collect_weather_with_meta(hosts)
+    return weather
+
+
+def plan_build_shards(
+    weather: WeatherReport,
+    drv_meta: dict[str, dict],
+    max_shards_by_arch: dict[str, int] | None = None,
+) -> tuple[ShardPlan, list[dict]]:
+    max_shards = (
+        max_shards_by_arch
+        if max_shards_by_arch is not None
+        else {"x86_64-linux": 6, "aarch64-linux": 3}
+    )
+    runner_by_arch = {
+        "x86_64-linux": "ubuntu-latest",
+        "aarch64-linux": "ubuntu-24.04-arm",
+    }
+
+    shards: dict[str, BuildShard] = {}
+    matrix_include: list[dict] = []
+
+    for arch, items in sorted(weather.uncached_by_arch.items()):
+        if not items or arch not in runner_by_arch:
+            continue
+        runner = runner_by_arch[arch]
+        in_arch = {item.drv for item in items}
+        parent = {drv: drv for drv in in_arch}
+
+        def find(x: str, p: dict[str, str] = parent) -> str:
+            while p[x] != x:
+                p[x] = p[p[x]]
+                x = p[x]
+            return x
+
+        def union(a: str, b: str, p: dict[str, str] = parent) -> None:
+            ra, rb = find(a, p), find(b, p)
+            if ra != rb:
+                p[ra] = rb
+
+        for drv in in_arch:
+            stack = [drv]
+            visited = {drv}
+            while stack:
+                cur = stack.pop()
+                input_drvs = drv_meta.get(cur, {}).get("inputDrvs")
+                if not isinstance(input_drvs, (dict, list)):
+                    continue
+                for raw_dep in input_drvs:
+                    dep = normalize_drv_path(raw_dep)
+                    if dep in visited:
+                        continue
+                    visited.add(dep)
+                    if dep in in_arch:
+                        union(drv, dep)
+                    if dep in drv_meta:
+                        stack.append(dep)
+
+        comp_map: dict[str, list[UncachedDrv]] = {}
+        for item in items:
+            comp_map.setdefault(find(item.drv), []).append(item)
+
+        components = sorted(
+            (sorted(comp, key=lambda x: (x.name, x.drv)) for comp in comp_map.values()),
+            key=lambda comp: (-len(comp), comp[0].name),
+        )
+        num_shards = min(max_shards.get(arch, 2), len(components))
+        buckets: list[list[UncachedDrv]] = [[] for _ in range(num_shards)]
+        for comp in components:
+            target_idx = min(range(num_shards), key=lambda i: (len(buckets[i]), i))
+            buckets[target_idx].extend(comp)
+
+        for idx, bucket in enumerate(buckets):
+            if not bucket:
+                continue
+            shard_id = f"{arch}-{idx}"
+            shards[shard_id] = BuildShard(
+                id=shard_id,
+                arch=arch,
+                runner=runner,
+                mode="shard",
+                hosts=sorted({h for t in bucket for h in t.hosts}),
+                targets=sorted(bucket, key=lambda x: (x.name, x.drv)),
+            )
+            matrix_include.append(
+                {"id": shard_id, "arch": arch, "runner": runner, "mode": "shard"}
+            )
+
+    checks_id = "x86_64-linux-checks"
+    shards[checks_id] = BuildShard(
+        id=checks_id,
+        arch="x86_64-linux",
+        runner="ubuntu-latest",
+        mode="checks",
+    )
+    matrix_include.append(
+        {
+            "id": checks_id,
+            "arch": "x86_64-linux",
+            "runner": "ubuntu-latest",
+            "mode": "checks",
+        }
+    )
+    return ShardPlan(shards=shards), matrix_include
 
 
 def merge_weather_and_builds(
     weather: WeatherReport, build_results: list[BuildResult]
 ) -> WeatherAndBuilds:
-    passed_map: dict[str, BuildItem] = {}
-    failed_map: dict[str, BuildFailure] = {}
+    passed_map: dict[tuple[str, str], BuildItem] = {}
+    failed_map: dict[tuple[str, str, str], BuildFailure] = {}
     checked_arches = sorted({res.arch for res in build_results if res.arch})
     for res in build_results:
         for item in res.passed:
-            passed_map[item.drv] = item.model_copy(update={"arch": res.arch})
+            passed_map[(res.arch, item.drv)] = item.model_copy(
+                update={"arch": res.arch}
+            )
         for item in res.failed:
-            failed_map[item.drv] = item.model_copy(update={"arch": res.arch})
+            failed_map[(res.arch, item.drv, item.name)] = item.model_copy(
+                update={"arch": res.arch}
+            )
     return WeatherAndBuilds(
         hosts=weather.hosts,
         uncached_by_arch=weather.uncached_by_arch,
@@ -879,21 +1094,33 @@ def render_nixploit_md(report: NixploitReport) -> str:
 def collect_nixploit_diff(hosts: dict, nixploit_bin: str) -> NixploitReport:
     host_scans: dict[str, tuple[list[dict], list[dict]]] = {}
     errors: dict[str, str] = {}
+    scan_pairs: list[tuple[str, str, str]] = []
 
     for host in sorted(hosts):
         info = hosts[host]
         old_drv, new_drv = info.get("old_drv"), info.get("new_drv")
         if info.get("error") or not old_drv or not new_drv:
             continue
-        old_findings, old_err = scan_with_nixploit(nixploit_bin, old_drv)
-        if old_err:
-            errors[host] = f"old closure scan failed: {old_err}"
-            continue
-        new_findings, new_err = scan_with_nixploit(nixploit_bin, new_drv)
-        if new_err:
-            errors[host] = f"new closure scan failed: {new_err}"
-            continue
-        host_scans[host] = (old_findings, new_findings)
+        scan_pairs.append((host, old_drv, new_drv))
+
+    if scan_pairs:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {
+                host: (
+                    pool.submit(scan_with_nixploit, nixploit_bin, old_drv),
+                    pool.submit(scan_with_nixploit, nixploit_bin, new_drv),
+                )
+                for host, old_drv, new_drv in scan_pairs
+            }
+            for host, (old_fut, new_fut) in futures.items():
+                old_findings, old_err = old_fut.result()
+                new_findings, new_err = new_fut.result()
+                if old_err:
+                    errors[host] = f"old closure scan failed: {old_err}"
+                elif new_err:
+                    errors[host] = f"new closure scan failed: {new_err}"
+                else:
+                    host_scans[host] = (old_findings, new_findings)
 
     report = diff_nixploit_findings(host_scans)
     report.errors = errors
@@ -903,6 +1130,116 @@ def collect_nixploit_diff(hosts: dict, nixploit_bin: str) -> NixploitReport:
 @click.group()
 def cli() -> None:
     pass
+
+
+def _write_analysis(
+    old_lock: Path,
+    new_lock: Path,
+    hosts: dict,
+    dix: str,
+    nixploit: str | None,
+    out_dir: Path,
+) -> None:
+    old_data = json.loads(old_lock.read_text())
+    new_data = json.loads(new_lock.read_text())
+    moved = diff_locks(old_data, new_data, fetch_commits=True)
+    eval_errors = {
+        host: info["error"] for host, info in sorted(hosts.items()) if info.get("error")
+    }
+    changes = PinChanges(
+        llm_agents_rev=new_data.get("llm-agents", {}).get("rev"),
+        moved_pins=moved,
+        eval_errors=eval_errors,
+    )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "pin-table.md").write_text(render_pin_table(moved))
+    (out_dir / "pin-changes.json").write_text(changes.model_dump_json(indent=2) + "\n")
+    (out_dir / "dix-diff.md").write_text(build_dix_diff(hosts, dix))
+
+    if nixploit:
+        cve_report = collect_nixploit_diff(hosts, nixploit)
+        (out_dir / "nixploit.json").write_text(
+            cve_report.model_dump_json(indent=2) + "\n"
+        )
+        (out_dir / "nixploit.md").write_text(render_nixploit_md(cve_report))
+    else:
+        (out_dir / "nixploit.json").write_text("{}\n")
+        (out_dir / "nixploit.md").write_text("_Security scan skipped._\n")
+
+
+def _discover_hosts() -> list[str]:
+    res = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--json",
+            "-f",
+            ".",
+            "--apply",
+            "builtins.attrNames",
+            "nixosConfigurations",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(res.stdout)
+
+
+@cli.command("eval-hosts")
+@click.option("--out", type=click.Path(path_type=Path), required=True)
+@click.option("--eval-jobs", type=int, default=3, show_default=True)
+def eval_hosts_cmd(out: Path, eval_jobs: int) -> None:
+    results = eval_hosts(_discover_hosts(), max_workers=eval_jobs)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=2) + "\n")
+
+
+@cli.command()
+@click.option("--out-dir", type=click.Path(path_type=Path), required=True)
+@click.option("--eval-jobs", type=int, default=3, show_default=True)
+def plan(out_dir: Path, eval_jobs: int) -> None:
+    raw_hosts = eval_hosts(_discover_hosts(), max_workers=eval_jobs)
+    new_hosts = {
+        host: {
+            "new_drv": info.get("drv"),
+            "system": info.get("system"),
+            "error": info.get("error"),
+        }
+        for host, info in sorted(raw_hosts.items())
+    }
+    weather, drv_meta = _collect_weather_with_meta(new_hosts)
+    shard_plan, matrix_include = plan_build_shards(weather, drv_meta)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "new-hosts.json").write_text(json.dumps(new_hosts, indent=2) + "\n")
+    (out_dir / "weather.json").write_text(weather.model_dump_json(indent=2) + "\n")
+    (out_dir / "shards.json").write_text(shard_plan.model_dump_json(indent=2) + "\n")
+    (out_dir / "matrix.json").write_text(
+        json.dumps({"include": matrix_include}, indent=2) + "\n"
+    )
+
+
+@cli.command()
+@click.option("--old-lock", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--new-lock", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option(
+    "--hosts-json", type=click.Path(exists=True, path_type=Path), required=True
+)
+@click.option("--dix", type=str, required=True)
+@click.option("--nixploit", type=str, default=None)
+@click.option("--out-dir", type=click.Path(path_type=Path), required=True)
+def analyze(
+    old_lock: Path,
+    new_lock: Path,
+    hosts_json: Path,
+    dix: str,
+    nixploit: str | None,
+    out_dir: Path,
+) -> None:
+    hosts = json.loads(hosts_json.read_text())
+    _write_analysis(old_lock, new_lock, hosts, dix, nixploit, out_dir)
 
 
 @cli.command()
@@ -922,60 +1259,69 @@ def report(
     nixploit: str | None,
     out_dir: Path,
 ) -> None:
-    old_data = json.loads(old_lock.read_text())
-    new_data = json.loads(new_lock.read_text())
     hosts = json.loads(hosts_json.read_text())
-
-    moved = diff_locks(old_data, new_data, fetch_commits=True)
-    eval_errors = {
-        host: info["error"] for host, info in sorted(hosts.items()) if info.get("error")
-    }
-    changes = PinChanges(
-        llm_agents_rev=new_data.get("llm-agents", {}).get("rev"),
-        moved_pins=moved,
-        eval_errors=eval_errors,
-    )
     weather = collect_weather(hosts)
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "pin-table.md").write_text(render_pin_table(moved))
-    (out_dir / "pin-changes.json").write_text(changes.model_dump_json(indent=2) + "\n")
-    (out_dir / "dix-diff.md").write_text(build_dix_diff(hosts, dix))
+    _write_analysis(old_lock, new_lock, hosts, dix, nixploit, out_dir)
     (out_dir / "weather.json").write_text(weather.model_dump_json(indent=2) + "\n")
 
-    if nixploit:
-        cve_report = collect_nixploit_diff(hosts, nixploit)
-        (out_dir / "nixploit.json").write_text(
-            cve_report.model_dump_json(indent=2) + "\n"
+
+def _eval_checks(arch: str) -> tuple[list[UncachedDrv], list[BuildFailure]]:
+    targets: list[UncachedDrv] = []
+    failed: list[BuildFailure] = []
+    bulk = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--json",
+            "-f",
+            ".",
+            "--apply",
+            "c: builtins.mapAttrs (_: v: v.drvPath) c",
+            f"checks.{arch}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if bulk.returncode == 0:
+        for name, drv in sorted(json.loads(bulk.stdout).items()):
+            targets.append(
+                UncachedDrv(
+                    drv=drv,
+                    name=f"check:{name}",
+                    system=arch,
+                    hosts=[f"checks.{arch}"],
+                )
+            )
+        return targets, failed
+
+    names_res = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--json",
+            "-f",
+            ".",
+            "--apply",
+            "builtins.attrNames",
+            f"checks.{arch}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if names_res.returncode != 0:
+        failed.append(
+            BuildFailure(
+                name=f"check:checks.{arch}",
+                drv="eval-error",
+                hosts=[f"checks.{arch}"],
+                log_tail=tail_lines(names_res.stderr or names_res.stdout, 80),
+            )
         )
-        (out_dir / "nixploit.md").write_text(render_nixploit_md(cve_report))
-    else:
-        (out_dir / "nixploit.json").write_text("{}\n")
-        (out_dir / "nixploit.md").write_text("_Security scan skipped._\n")
+        return targets, failed
 
-
-@cli.command("check-builds")
-@click.option(
-    "--weather-json", type=click.Path(exists=True, path_type=Path), required=True
-)
-@click.option("--arch", type=str, required=True)
-@click.option("--out", type=click.Path(path_type=Path), required=True)
-@click.option("--include-checks", is_flag=True, default=False)
-@click.option("--rom", type=str, default=None)
-@click.option("--build-timeout", type=int, default=None)
-def check_builds(
-    weather_json: Path,
-    arch: str,
-    out: Path,
-    include_checks: bool,
-    rom: str | None,
-    build_timeout: int | None,
-) -> None:
-    weather = WeatherReport.model_validate_json(weather_json.read_text())
-    local_hosts: dict[str, dict] = {}
-    for host, info in sorted(weather.hosts.items()):
-        if info.error or info.system != arch:
-            continue
+    for name in json.loads(names_res.stdout):
         ev = subprocess.run(
             [
                 "nix",
@@ -983,87 +1329,123 @@ def check_builds(
                 "--raw",
                 "-f",
                 ".",
-                f"nixosConfigurations.{host}.config.system.build.toplevel.drvPath",
+                f"checks.{arch}.{name}.drvPath",
             ],
             capture_output=True,
             text=True,
             check=False,
         )
         if ev.returncode != 0:
-            local_hosts[host] = {
-                "system": arch,
-                "new_drv": None,
-                "error": tail_lines(ev.stderr, 40),
-            }
-        else:
-            local_hosts[host] = {
-                "system": arch,
-                "new_drv": ev.stdout.strip(),
-                "error": None,
-            }
-
-    targets = collect_weather(local_hosts).uncached_by_arch.get(arch, [])
-    passed: list[BuildItem] = []
-    failed: list[BuildFailure] = []
-
-    if include_checks:
-        names_res = subprocess.run(
-            [
-                "nix",
-                "eval",
-                "--json",
-                "-f",
-                ".",
-                "--apply",
-                "builtins.attrNames",
-                f"checks.{arch}",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if names_res.returncode != 0:
             failed.append(
                 BuildFailure(
-                    name=f"check:checks.{arch}",
+                    name=f"check:{name}",
                     drv="eval-error",
                     hosts=[f"checks.{arch}"],
-                    log_tail=tail_lines(names_res.stderr or names_res.stdout, 80),
+                    log_tail=tail_lines(ev.stderr or ev.stdout, 80),
                 )
             )
         else:
-            for name in json.loads(names_res.stdout):
-                ev = subprocess.run(
-                    [
-                        "nix",
-                        "eval",
-                        "--raw",
-                        "-f",
-                        ".",
-                        f"checks.{arch}.{name}.drvPath",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+            targets.append(
+                UncachedDrv(
+                    drv=ev.stdout.strip(),
+                    name=f"check:{name}",
+                    system=arch,
+                    hosts=[f"checks.{arch}"],
                 )
-                if ev.returncode != 0:
+            )
+    return targets, failed
+
+
+@cli.command("check-builds")
+@click.option(
+    "--shards-json", type=click.Path(exists=True, path_type=Path), default=None
+)
+@click.option("--shard-id", type=str, default=None)
+@click.option(
+    "--weather-json", type=click.Path(exists=True, path_type=Path), default=None
+)
+@click.option("--arch", type=str, default=None)
+@click.option("--out", type=click.Path(path_type=Path), required=True)
+@click.option("--include-checks", is_flag=True, default=False)
+@click.option("--rom", type=str, default=None)
+@click.option("--build-timeout", type=int, default=None)
+def check_builds(
+    shards_json: Path | None,
+    shard_id: str | None,
+    weather_json: Path | None,
+    arch: str | None,
+    out: Path,
+    include_checks: bool,
+    rom: str | None,
+    build_timeout: int | None,
+) -> None:
+    targets: list[UncachedDrv] = []
+    passed: list[BuildItem] = []
+    failed: list[BuildFailure] = []
+
+    if shards_json is not None or shard_id is not None:
+        if shards_json is None or not shard_id:
+            raise click.UsageError("--shards-json and --shard-id must be set together")
+        shard_plan = ShardPlan.model_validate_json(shards_json.read_text())
+        shard = shard_plan.shards[shard_id]
+        arch = shard.arch
+        timeout_drv = f"timeout:{shard_id}"
+        if shard.mode == "checks":
+            check_targets, check_failed = _eval_checks(arch)
+            targets.extend(check_targets)
+            failed.extend(check_failed)
+        else:
+            eval_results = eval_hosts(shard.hosts, max_workers=3)
+            failed_hosts: set[str] = set()
+            for host, info in sorted(eval_results.items()):
+                if info.get("error"):
+                    failed_hosts.add(host)
                     failed.append(
                         BuildFailure(
-                            name=f"check:{name}",
-                            drv="eval-error",
-                            hosts=[f"checks.{arch}"],
-                            log_tail=tail_lines(ev.stderr or ev.stdout, 80),
+                            name=f"eval:{host}",
+                            drv=f"eval-error:{host}",
+                            hosts=[host],
+                            log_tail=info["error"],
                         )
                     )
-                else:
-                    targets.append(
-                        UncachedDrv(
-                            drv=ev.stdout.strip(),
-                            name=f"check:{name}",
-                            system=arch,
-                            hosts=[f"checks.{arch}"],
+            for target in shard.targets:
+                if Path(target.drv).exists():
+                    targets.append(target)
+                elif not (set(target.hosts) & failed_hosts):
+                    failed.append(
+                        BuildFailure(
+                            name=target.name,
+                            drv=target.drv,
+                            hosts=target.hosts,
+                            log_tail=f"missing derivation in store after host eval: {target.drv}",
                         )
                     )
+    else:
+        if weather_json is None or not arch:
+            raise click.UsageError(
+                "pass either --shards-json/--shard-id or --weather-json/--arch"
+            )
+        timeout_drv = f"timeout:{arch}"
+        weather = WeatherReport.model_validate_json(weather_json.read_text())
+        host_names = [
+            host
+            for host, info in sorted(weather.hosts.items())
+            if not info.error and info.system == arch
+        ]
+        eval_results = eval_hosts(host_names, max_workers=3)
+        local_hosts = {
+            host: {
+                "system": arch,
+                "new_drv": info.get("drv"),
+                "error": info.get("error"),
+            }
+            for host, info in sorted(eval_results.items())
+        }
+        targets = collect_weather(local_hosts).uncached_by_arch.get(arch, [])
+        if include_checks:
+            check_targets, check_failed = _eval_checks(arch)
+            targets.extend(check_targets)
+            failed.extend(check_failed)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     if not targets:
@@ -1154,7 +1536,7 @@ def check_builds(
         failed.append(
             BuildFailure(
                 name=f"build-timeout ({len(unfinished)} unfinished)",
-                drv="timeout",
+                drv=timeout_drv,
                 hosts=sorted({h for t in unfinished for h in t.hosts}),
                 log_tail=(
                     f"Build timed out after {build_timeout}s; "
@@ -1429,6 +1811,87 @@ def self_test() -> None:
     assert "Show 1 unfinished targets" in timeout_md
     assert "/nix/store/b.drv" in timeout_md
     assert "Retry command" in timeout_md
+
+    shard_plan, matrix_include = plan_build_shards(
+        WeatherReport(
+            hosts={"h1": HostWeather(system="x86_64-linux")},
+            uncached_by_arch={
+                "x86_64-linux": [
+                    UncachedDrv(
+                        drv="/nix/store/a.drv",
+                        name="pkg-a",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/b.drv",
+                        name="pkg-b",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/c.drv",
+                        name="pkg-c",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                ],
+                "aarch64-linux": [],
+            },
+        ),
+        {
+            "/nix/store/a.drv": {"inputDrvs": {"/nix/store/t.drv": ["out"]}},
+            "/nix/store/t.drv": {"inputDrvs": {"/nix/store/b.drv": ["out"]}},
+            "/nix/store/b.drv": {"inputDrvs": {}},
+            "/nix/store/c.drv": {"inputDrvs": {"/nix/store/shared-leaf.drv": ["out"]}},
+            "/nix/store/shared-leaf.drv": {"inputDrvs": {}},
+        },
+        max_shards_by_arch={"x86_64-linux": 2, "aarch64-linux": 2},
+    )
+    shard_by_drv = {
+        t.drv: s.id
+        for s in shard_plan.shards.values()
+        if s.mode == "shard"
+        for t in s.targets
+    }
+    assert shard_by_drv["/nix/store/a.drv"] == shard_by_drv["/nix/store/b.drv"]
+    assert shard_by_drv["/nix/store/c.drv"] != shard_by_drv["/nix/store/a.drv"]
+    assert all(m["arch"] != "aarch64-linux" for m in matrix_include)
+    assert "x86_64-linux-checks" in shard_plan.shards
+    assert any(m["id"] == "x86_64-linux-checks" for m in matrix_include)
+
+    multi_fail = merge_weather_and_builds(
+        WeatherReport(hosts={"h1": HostWeather(system="x86_64-linux")}),
+        [
+            BuildResult(
+                arch="x86_64-linux",
+                failed=[
+                    BuildFailure(
+                        name="check:a", drv="eval-error", hosts=["checks.x86_64-linux"]
+                    ),
+                    BuildFailure(
+                        name="build-timeout (1 unfinished)",
+                        drv="timeout:x86_64-linux-0",
+                        hosts=["h1"],
+                    ),
+                ],
+            ),
+            BuildResult(
+                arch="x86_64-linux",
+                failed=[
+                    BuildFailure(
+                        name="check:b", drv="eval-error", hosts=["checks.x86_64-linux"]
+                    ),
+                    BuildFailure(
+                        name="build-timeout (2 unfinished)",
+                        drv="timeout:x86_64-linux-1",
+                        hosts=["h1"],
+                    ),
+                ],
+            ),
+        ],
+    )
+    assert len(multi_fail.builds.failed) == 4
 
     cve_report = diff_nixploit_findings(
         {
