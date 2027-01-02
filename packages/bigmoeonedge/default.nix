@@ -17,20 +17,20 @@
   ...
 }:
 let
-  version = "0.58.0";
+  version = "0.61.0-unstable-2026-12-31";
 
   src = fetchFromGitHub {
     owner = "Helldez";
     repo = "BigMoeOnEdge";
-    rev = "c5195a8ec807fb9d650846298e66e74336e9efe5";
-    hash = "sha256-Ser+ajYswmDZSF29TJdCOPUnfbIVw8bknt/jmSf2CiU=";
+    rev = "40d3b100edfda1cc76bfc145518758a7b04d2cb3";
+    hash = "sha256-3OANCxHMbXx2YoGOOogSpCEAhCFYt46teC5MlbfHD9w=";
   };
 
   llamaSrc = fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
-    rev = "7e99755453eb8bde3054c969bc737ae8c5433268";
-    hash = "sha256-3tNBwg+EFbJACdrT1E7Gz9zHDLd+B0iaZc+4WScUn8k=";
+    rev = "1642219b9d39a152f273ed18627efc509affa075";
+    hash = "sha256-/2UrNUS/bzQOkpM8geW2IylCHqcoEcvEEUlkk9LEgQI=";
   };
 
   shadercDeps = {
@@ -64,41 +64,47 @@ let
     name = "llama.cpp-patched";
     src = llamaSrc;
     patches = [
-      # fork commits BigMoeOnEdge needs beyond upstream: expert-ready hook, mmap prefetch guard, MoE cache levers
+      # fork commits BigMoeOnEdge needs beyond upstream, rebased onto v1.3.0 / trunk
       (fetchpatch {
         name = "expert-ready-hook.patch";
-        url = "https://github.com/Helldez/llama.cpp/commit/a221a8f5407ec894015ad72ecf1ebc08ff47a608.patch";
-        hash = "sha256-QyK9BFBtIiPTkH8ZrHn+Zv6H/3+q7ee1KkkzKiy/arc=";
+        url = "https://github.com/Helldez/llama.cpp/commit/6176106fdcbfe3cdf3928db4a614a36320255868.patch";
+        hash = "sha256-K1FWhxtW+/pPTV5yrvp4cZ5/2b5D4stCnLD2+wK/4tI=";
       })
       (fetchpatch {
         name = "prefetch-size-guard.patch";
-        url = "https://github.com/Helldez/llama.cpp/commit/dce69bfd6548ebee4b8d4832617e5a83861f90ae.patch";
-        hash = "sha256-/7uywzYwYMSutX2/9+9zNpGrnXE/ctDy4TCvkVwVFwQ=";
+        url = "https://github.com/Helldez/llama.cpp/commit/04978683843e3580987c75669b18daa5f996af25.patch";
+        hash = "sha256-/qQIJMapG00Tl/kEZZqnz+X7dF7p34I1DDAYBQYhdSk=";
       })
+      # 1d12776b rebased onto trunk graph-arena changes (#31156)
+      ./patches/llama-moe-device-cache.patch
       (fetchpatch {
-        name = "moe-cache-levers.patch";
-        url = "https://github.com/Helldez/llama.cpp/commit/ab5df9f52019c49b38ba74f16c204a760ab6f410.patch";
-        hash = "sha256-KM7X++1L+2C3DSXE6XE9tdVNzgoK5mG3ePUuIl1mOTI=";
+        name = "moe-cache-empty-init.patch";
+        url = "https://github.com/Helldez/llama.cpp/commit/2d0a90247778cb431c2fdeceb90ade7adc1f26be.patch";
+        hash = "sha256-eea0A2lC++Pupmz3dTHbRjW8mwYD5eRBI7Dglzd6I24=";
       })
-      # nemochonk sparse attention path
-      (fetchpatch {
-        name = "llama-pr-35176.patch";
-        url = "https://github.com/ggml-org/llama.cpp/commit/8874766a40dc6cb2f4a28335419fae83ec15d404.patch";
-        hash = "sha256-5LBGmDH3SO3/adEhDEi5cGCqc/zfA6LKu7qkSPTisds=";
-      })
-      # vulkan moe/bf16 matmul fixes
-      (fetchpatch {
-        name = "llama-pr-35244.patch";
-        url = "https://github.com/ggml-org/llama.cpp/pull/35244.patch";
-        hash = "sha256-Vq8r+XVROWpa6gFm0PToPFiqpcg6BsE7uiB84mc43os=";
-      })
-      # pr 35102 rebased: upstream moved the backend-ops tests and added a dst type check in the context
-      ./patches/llama-35102-vulkan-small-k.patch
       # vulkan long-context rope range reduction
       (fetchpatch {
         name = "llama-pr-35234.patch";
-        url = "https://github.com/ggml-org/llama.cpp/commit/ccfdc9ebbf5682918a79fc98d6b30067df3e3a12.patch";
-        hash = "sha256-i+12ItD1dyycfjo1HGePtjKqLnG/p4lvN0OtoSaClRA=";
+        url = "https://github.com/ggml-org/llama.cpp/commit/85e66d88c3300ce969957c6f971432798b96d375.patch";
+        hash = "sha256-IzNGfveuPIAzefy+v8iZEIOhsxI9UN0nN1afHprAQ8g=";
+      })
+      # vulkan skip empty columns in scalar mul_mat_id shaders
+      (fetchpatch {
+        name = "llama-pr-35994.patch";
+        url = "https://github.com/ggml-org/llama.cpp/commit/d12f7056ba90548c279876dd2d6ed788eb80b719.patch";
+        hash = "sha256-4zkfhuoVpiI1AUrova4F9LzEndw9OxsMb/vkTDFgkbo=";
+      })
+      # vulkan constant head ratio for flash attention
+      (fetchpatch {
+        name = "llama-pr-35990.patch";
+        url = "https://github.com/ggml-org/llama.cpp/commit/dff00a749d9125df7d2e0578fd1e337b1056d63d.patch";
+        hash = "sha256-owoQDi2+IE+HexyLmRMO5WCt9z2I2R9WgzMfbUdy9pM=";
+      })
+      # vulkan non-contiguous argmax
+      (fetchpatch {
+        name = "llama-pr-36239.patch";
+        url = "https://github.com/ggml-org/llama.cpp/commit/b9f6bc88e78f633d7dd973b5f82844ea40bcfc25.patch";
+        hash = "sha256-qLGdTv9zJQczzizYUhx62pEeaURk7jy+OSEBusDY5ac=";
       })
     ];
   };
@@ -107,7 +113,7 @@ let
     pname = "bigmoeonedge-ui";
     inherit version;
     src = "${src}/ui";
-    npmDepsHash = "sha256-tzBkLfppx4AUohI6Yj+OiA704ozqxI7f+4IwbS34ysY=";
+    npmDepsHash = "sha256-7XOuQ80ezryH+nHSBNOqFKsgk9e+EdEz7NqE9j/2kdM=";
     installPhase = ''
       runHook preInstall
       mkdir -p $out
@@ -119,6 +125,16 @@ in
 stdenv.mkDerivation {
   pname = "bigmoeonedge";
   inherit version src;
+
+  # adapt BigMoeOnEdge for llama.cpp v1.3.0 / trunk (#988)
+  patches = [
+    (fetchpatch {
+      name = "bmoe-pr-988.patch";
+      url = "https://github.com/Helldez/BigMoeOnEdge/commit/7fe45051bc6b6cec15df1ee6b9340eb6c45cb02e.patch";
+      excludes = [ "third_party/llama.cpp" ];
+      hash = "sha256-cyrxGl9kb3+DTrVCc2KEFkmERengizMQAo+ySAJmjyk=";
+    })
+  ];
 
   nativeBuildInputs = [
     cmake
