@@ -44,6 +44,7 @@
         - Wrap git commit message bodies at 72 columns
         - Prioritize simplicity and maintainability over complexity
         - Follow best practices without over-engineering
+        - Write idiomatic code for the language in use; if the repo follows a different local style, match the local style while staying as idiomatic as possible
         - Write self-explanatory code. A comment is only a non-obvious why the code cannot show, one line, in English; anything longer belongs in the commit message
         - Never narrate the change, the fix, the old behavior or your own steps ("previously", "now", "changed to", "had to add", "this changed in nixpkgs"), and never explain code the diff removed. The code shows the current state; git blame finds the why
         - Avoid em-dashes
