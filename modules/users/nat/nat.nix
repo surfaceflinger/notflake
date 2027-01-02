@@ -7,7 +7,9 @@
 {
   den.aspects.nat = {
     includes = [
-      (den.lib.policy.when ({ hasAspect, ... }: hasAspect den.aspects.desktop) den.aspects.nat.desktop)
+      (den.lib.policy.when (
+        { hasAspect, ... }: hasAspect den.aspects.desktop
+      ) den.aspects.nat.provides.desktop)
     ];
 
     nixos =

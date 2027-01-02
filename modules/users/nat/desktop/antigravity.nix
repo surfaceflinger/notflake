@@ -1,11 +1,11 @@
 { inputs, self, ... }: {
   # agy still uploads telemetry to play.googleapis.com with telemetry off
-  den.aspects.nat.desktop.nixos.networking.hosts = {
+  den.aspects.nat.provides.desktop.nixos.networking.hosts = {
     "0.0.0.0" = [ "play.googleapis.com" ];
     "::" = [ "play.googleapis.com" ];
   };
 
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     { pkgs, ... }:
     let
       agy = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;

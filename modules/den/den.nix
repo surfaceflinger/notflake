@@ -5,7 +5,11 @@
   ...
 }:
 {
-  imports = [ inputs.den.flakeModule ];
+  imports = [
+    inputs.den.flakeModule
+    inputs.den.flakeModules.strict
+    inputs.den.flakeOutputs.nixosConfigurations
+  ];
 
   den.default.includes = [
     den.batteries.flake-scope

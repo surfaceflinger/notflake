@@ -1,5 +1,5 @@
 { inputs, ... }: {
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     {
       config,
       lib,

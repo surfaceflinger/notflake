@@ -1,8 +1,56 @@
-{ den, ... }: {
+{ den, lib, ... }: {
+  den.attributes.prometheusTargets = {
+    description = "Prometheus scrape targets exported by a host";
+    type = lib.types.submodule {
+      options = {
+        job = lib.mkOption { type = lib.types.str; };
+        port = lib.mkOption { type = lib.types.port; };
+        labels = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+        };
+        metricsPath = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+        };
+        scrapeInterval = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+        };
+      };
+    };
+  };
+
   den.aspects.telemetry = {
+    prometheusTargets = [
+      {
+        job = "chrony";
+        port = 9123;
+      }
+      {
+        job = "node";
+        port = 9100;
+      }
+      {
+        job = "smartctl";
+        port = 9633;
+      }
+      {
+        job = "zfs";
+        port = 9134;
+      }
+    ];
+
     includes = [
-      den.aspects.telemetry.node
+      den.aspects.telemetry.provides.node
       (den.lib.policy.when ({ hasAspect, ... }: hasAspect den.aspects.www) {
+        prometheusTargets = [
+          {
+            job = "caddy";
+            port = 2019;
+            labels.service = "caddy";
+          }
+        ];
         nixos.services.caddy = {
           globalConfig = ''
             metrics {
@@ -29,12 +77,22 @@
       };
     };
 
-    node = {
+    provides.node = {
       includes = [
         (den.lib.policy.when ({ hasAspect, ... }: hasAspect den.aspects.server) {
           nixos.services.prometheus.exporters.node.enabledCollectors = [
             "processes"
             "systemd"
+          ];
+        })
+        (den.lib.policy.when ({ hasAspect, ... }: hasAspect den.aspects.laptop) {
+          prometheusTargets = [
+            {
+              job = "node-laptop";
+              port = 9100;
+              labels.role = "laptop";
+              scrapeInterval = "60s";
+            }
           ];
         })
       ];

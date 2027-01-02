@@ -1,5 +1,5 @@
 {
-  den.aspects.nat.desktop.homeManager = { lib, ... }: {
+  den.aspects.nat.provides.desktop.homeManager = { lib, ... }: {
     programs.vesktop.vencord.settings.plugins =
       lib.mapAttrs (_: settings: { enabled = true; } // settings)
         {

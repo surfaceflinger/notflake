@@ -1,5 +1,5 @@
 {
-  den.aspects.nat.desktop.homeManager = { config, ... }: {
+  den.aspects.nat.provides.desktop.homeManager = { config, ... }: {
     services.mpdris2-rs = {
       enable = true;
       host = config.services.mpd.network.listenAddress;

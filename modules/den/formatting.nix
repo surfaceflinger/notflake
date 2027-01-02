@@ -41,12 +41,19 @@ let
   };
 in
 {
-  flake.formatter = lib.genAttrs config.den.systems (
-    system: (treefmtFor inputs.nixpkgs.legacyPackages.${system}).config.build.wrapper
-  );
-
-  den.aspects.formatting.checks = { pkgs, ... }: {
-    formatting = (treefmtFor pkgs).config.build.check src;
+  options.flake.formatter = lib.mkOption {
+    default = { };
+    type = lib.types.lazyAttrsOf lib.types.package;
   };
-  den.schema.flake-system.includes = [ den.aspects.formatting ];
+
+  config = {
+    flake.formatter = lib.genAttrs config.den.systems (
+      system: (treefmtFor inputs.nixpkgs.legacyPackages.${system}).config.build.wrapper
+    );
+
+    den.aspects.formatting.checks = { pkgs, ... }: {
+      formatting = (treefmtFor pkgs).config.build.check src;
+    };
+    den.schema.flake-system.includes = [ den.aspects.formatting ];
+  };
 }

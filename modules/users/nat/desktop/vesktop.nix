@@ -1,5 +1,5 @@
 {
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     { config, ... }:
     let
       fonts = config.stylix.fonts;

@@ -1,5 +1,5 @@
 { inputs, self, ... }: {
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     { lib, pkgs, ... }:
     let
       model = "opencode-go/deepseek-v4.1-flash";

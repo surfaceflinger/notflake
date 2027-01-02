@@ -1,5 +1,5 @@
 { inputs, self, ... }: {
-  den.aspects.ethereum = {
+  den.aspects.ethereum.provides = {
     node.nixos = { lib, pkgs, ... }: {
       imports = [ inputs.ethereum-nix.nixosModules.default ];
 

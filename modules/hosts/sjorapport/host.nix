@@ -4,14 +4,14 @@
   den.aspects.sjorapport = {
     includes = [
       den.aspects.desktop
-      den.aspects.ethereum.development
-      den.aspects.ethereum.node
+      den.aspects.ethereum.provides.development
+      den.aspects.ethereum.provides.node
       den.aspects.gaming
       den.aspects.intel
       den.aspects.laptop
       den.aspects.niri
       den.aspects.secureboot
-      den.aspects.telemetry.node
+      den.aspects.telemetry.provides.node
       den.aspects.tpm20
       den.aspects.virtualisation
     ];

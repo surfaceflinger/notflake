@@ -9,7 +9,7 @@
       den.aspects.laptop
       den.aspects.niri
       den.aspects.secureboot
-      den.aspects.telemetry.node
+      den.aspects.telemetry.provides.node
     ];
 
     nixos = {

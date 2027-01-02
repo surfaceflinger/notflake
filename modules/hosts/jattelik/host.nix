@@ -2,6 +2,15 @@
   den.hosts.aarch64-linux.jattelik.users.nat = { };
 
   den.aspects.jattelik = {
+    prometheusTargets = [
+      {
+        job = "snowflake";
+        port = 9999;
+        labels.service = "snowflake";
+        metricsPath = "/internal/metrics";
+      }
+    ];
+
     includes = [
       den.aspects.server
       den.aspects.telemetry

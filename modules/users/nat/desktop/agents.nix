@@ -1,5 +1,5 @@
 { inputs, self, ... }: {
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     { lib, pkgs, ... }:
     let
       # v2 permissions are ordered; last matching rule wins

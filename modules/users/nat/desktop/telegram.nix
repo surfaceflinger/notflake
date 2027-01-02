@@ -1,5 +1,5 @@
 { self, ... }: {
-  den.aspects.nat.desktop.homeManager =
+  den.aspects.nat.provides.desktop.homeManager =
     { config, pkgs, ... }:
     let
       colors = config.lib.stylix.colors;

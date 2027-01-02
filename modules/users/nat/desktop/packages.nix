@@ -1,5 +1,5 @@
 { inputs, ... }: {
-  den.aspects.nat.desktop.homeManager = { pkgs, ... }: {
+  den.aspects.nat.provides.desktop.homeManager = { pkgs, ... }: {
     home.packages = with pkgs; [
       # desktop
       caido-desktop
