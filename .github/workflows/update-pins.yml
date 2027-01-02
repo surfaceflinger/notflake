@@ -36,6 +36,8 @@ jobs:
         with:
           extra-conf: |
             extra-experimental-features = nix-command flakes pipe-operators
+            extra-substituters = https://surfaceflinger-notflake.cachix.org
+            extra-trusted-public-keys = surfaceflinger-notflake.cachix.org-1:AaQ6TyiC0jI4Acg4EexZMDGfa0b7EXsqQq1h3gmTyzM=
 
       - name: Start Hestia binary cache
         uses: Mic92/hestia@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
@@ -195,6 +197,8 @@ jobs:
         with:
           extra-conf: |
             extra-experimental-features = nix-command flakes pipe-operators
+            extra-substituters = https://surfaceflinger-notflake.cachix.org
+            extra-trusted-public-keys = surfaceflinger-notflake.cachix.org-1:AaQ6TyiC0jI4Acg4EexZMDGfa0b7EXsqQq1h3gmTyzM=
 
       - name: Start Hestia binary cache
         if: steps.check.outputs.has_builds == 'true'
@@ -228,6 +232,42 @@ jobs:
             --rom "${ROM_OUT}/bin/rom" \
             "${CHECK_ARGS[@]}" \
             --out "/tmp/out/build-results-${ARCH}.json"
+
+      - name: Push host runtime outputs to Cachix
+        if: steps.check.outputs.has_builds == 'true'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          RESULTS="/tmp/out/build-results-${ARCH}.json"
+          if [[ -z "${CACHIX_AUTH_TOKEN}" || ! -s "$RESULTS" ]]; then
+            exit 0
+          fi
+          mapfile -t STORE_PATHS < <(
+            jq -r '
+              .passed[]
+              | select(.name | startswith("check:") | not)
+              | select(.name | test("^(initrd-|linux-.*-modules-shrunk|pam\\.d|Caddyfile-formatted|check-sshd-config|pre-switch-checks|sshd\\.conf-final|hm-modules-messages|options\\.json|home-configuration-reference-manpage|cargo-vendor-dir)|-src-") | not)
+              | .outputs[]?
+            ' "$RESULTS" | sort -u
+          )
+          EXISTING_PATHS=()
+          for p in "${STORE_PATHS[@]}"; do
+            if [[ -e "$p" ]]; then
+              EXISTING_PATHS+=("$p")
+            fi
+          done
+          if [[ "${#EXISTING_PATHS[@]}" -eq 0 ]]; then
+            exit 0
+          fi
+          NIXPKGS_REV="$(jq -r .nixpkgs.rev .tack/pins.lock.json)"
+          if [[ ! "$NIXPKGS_REV" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "invalid nixpkgs rev: $NIXPKGS_REV" >&2
+            exit 1
+          fi
+          CACHIX_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#cachix")"
+          printf '%s\n' "${EXISTING_PATHS[@]}" | "${CACHIX_OUT}/bin/cachix" push surfaceflinger-notflake
 
       - name: Upload build results
         if: always()
@@ -328,7 +368,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/in /tmp/out
           FAILED_JOBS='[]'
-          if JOBS_JSON="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.conclusion == "failure" and (.name | startswith("Summarize moved pins") | not)) | {name: .name, id: .id, failed_steps: [.steps[] | select(.conclusion == "failure") | .name]}]' 2>/dev/null)"; then
+          if JOBS_JSON="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") and (.name | startswith("Summarize moved pins") | not)) | {name: .name, id: .id, conclusion: .conclusion, failed_steps: [.steps[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}]' 2>/dev/null)"; then
             while IFS= read -r job; do
               [[ -z "$job" ]] && continue
               job_id="$(jq -r '.id' <<< "$job")"
@@ -355,7 +395,7 @@ jobs:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           OPENCODE_DISABLE_PROJECT_CONFIG: "1"
           OPENCODE_DISABLE_AUTOUPDATE: "1"
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","list":"allow"},"update":"disable","share":"disabled"}'
+          OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","list":"allow","external_directory":{"*":"deny","/nix/store/*":"allow","/tmp/in/*":"allow"}},"update":"disable","share":"disabled"}'
         run: |
           set -euo pipefail
           mkdir -p /tmp/out

@@ -88,6 +88,7 @@ class BuildItem(BaseModel):
     drv: str
     hosts: list[str] = Field(default_factory=list)
     arch: str | None = None
+    outputs: list[str] = Field(default_factory=list)
 
 
 class BuildFailure(BuildItem):
@@ -102,6 +103,7 @@ class BuildResult(BaseModel):
 
 
 class MergedBuilds(BaseModel):
+    checked_arches: list[str] = Field(default_factory=list)
     passed: list[BuildItem] = Field(default_factory=list)
     failed: list[BuildFailure] = Field(default_factory=list)
 
@@ -553,6 +555,7 @@ def merge_weather_and_builds(
 ) -> WeatherAndBuilds:
     passed_map: dict[str, BuildItem] = {}
     failed_map: dict[str, BuildFailure] = {}
+    checked_arches = sorted({res.arch for res in build_results if res.arch})
     for res in build_results:
         for item in res.passed:
             passed_map[item.drv] = item.model_copy(update={"arch": res.arch})
@@ -562,6 +565,7 @@ def merge_weather_and_builds(
         hosts=weather.hosts,
         uncached_by_arch=weather.uncached_by_arch,
         builds=MergedBuilds(
+            checked_arches=checked_arches,
             passed=sorted(passed_map.values(), key=lambda x: x.name),
             failed=sorted(failed_map.values(), key=lambda x: x.name),
         ),
@@ -583,8 +587,8 @@ def render_weather_md(merged: WeatherAndBuilds) -> str:
         fail_count = failed_by_host.get(host, 0)
         if fail_count:
             status = f"{fail_count} build failure{'s' if fail_count != 1 else ''}"
-        elif info.uncached and not merged.builds.passed:
-            status = "pending/untested"
+        elif info.uncached and info.system not in merged.builds.checked_arches:
+            status = "untested/timed out"
         else:
             status = "ok"
         rows.append(
@@ -1022,8 +1026,21 @@ def check_builds(
             check=False,
         )
         if check.returncode == 0 and "will be built" not in check.stderr:
+            meta = show_derivations([target.drv]).get(
+                normalize_drv_path(target.drv), {}
+            )
+            outputs = sorted(
+                normalize_drv_path(o["path"])
+                for o in meta.get("outputs", {}).values()
+                if isinstance(o, dict) and o.get("path")
+            )
             passed.append(
-                BuildItem(name=target.name, drv=target.drv, hosts=target.hosts)
+                BuildItem(
+                    name=target.name,
+                    drv=target.drv,
+                    hosts=target.hosts,
+                    outputs=outputs,
+                )
             )
             continue
 
@@ -1202,6 +1219,15 @@ def self_test() -> None:
                     ],
                 ),
                 "h2": HostWeather(system="x86_64-linux", error="boom"),
+                "h3": HostWeather(
+                    system="aarch64-linux",
+                    fetched_summary="these 2 paths will be fetched (4 MiB)",
+                    uncached=[
+                        UncachedDrv(
+                            drv="/nix/store/b.drv", name="pkg-b", system="aarch64-linux"
+                        )
+                    ],
+                ),
             }
         ),
         [
@@ -1224,6 +1250,7 @@ def self_test() -> None:
     md = render_weather_md(merged)
     assert "1 build failure" in md
     assert "eval failed" in md
+    assert "untested/timed out" in md
     assert "pkg-a" in md and "compile error" in md and "pkg-ok" in md
 
     cve_report = diff_nixploit_findings(
