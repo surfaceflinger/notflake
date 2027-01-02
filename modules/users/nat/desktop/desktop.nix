@@ -1,8 +1,11 @@
-{ inputs, ... }: {
+{
   den.aspects.nat.desktop.homeManager =
-    { pkgs, ... }:
+    { config, lib, ... }:
     let
-      schizofox = inputs.schizofox.packages.${pkgs.stdenv.hostPlatform.system}.schizofox-wrapped;
+      # schizofox does not expose finalPackage; reuse the configured package from home.packages
+      schizofox = lib.findFirst (
+        p: (p.pname or "") == "firefox-esr"
+      ) (throw "schizofox package missing from home.packages") config.home.packages;
     in
     {
       stylix.base16Scheme = ./pink-dark.yaml;
