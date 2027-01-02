@@ -34,6 +34,10 @@
             "nix-command"
             "pipe-operators"
           ];
+          extra-substituters = [ "https://surfaceflinger-notflake.cachix.org" ];
+          extra-trusted-public-keys = [
+            "surfaceflinger-notflake.cachix.org-1:AaQ6TyiC0jI4Acg4EexZMDGfa0b7EXsqQq1h3gmTyzM="
+          ];
         };
         gc = {
           automatic = true;
