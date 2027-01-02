@@ -46,6 +46,8 @@ in
           package = self.packages.${pkgs.stdenv.hostPlatform.system}.comin;
           repositoryType = "nix";
           systemAttr = "nixosConfigurations.${config.networking.hostName}";
+          buildAttemptsLimit = 3;
+          buildRetryTimer = 300;
           remotes = lib.mkDefault (mkRemotes "boot");
           exporter = {
             listen_address = "0.0.0.0";
