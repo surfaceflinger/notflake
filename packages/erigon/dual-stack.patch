@@ -1,6 +1,6 @@
 --- a/cl/p2p/config.go
 +++ b/cl/p2p/config.go
-@@ -69,18 +69,57 @@
+@@ -69,18 +69,57 @@ func addressBuilder(ipAddr, transport string) (multiaddr.Multiaddr, error) {
  	return host.Encapsulate(transportAddr), nil
  }
  
@@ -60,7 +60,7 @@
  func buildOptions(cfg *P2PConfig, privateKey *ecdsa.PrivateKey) ([]libp2p.Option, error) {
  	listenIP := cfg.IpAddr
  	if cfg.LocalIP != "" {
-@@ -89,19 +128,13 @@
+@@ -89,19 +128,13 @@ func buildOptions(cfg *P2PConfig, privateKey *ecdsa.PrivateKey) ([]libp2p.Option
  		}
  		listenIP = cfg.LocalIP
  	}
@@ -81,7 +81,7 @@
  		transports = append([]libp2p.Option{libp2p.Transport(libp2pquic.NewTransport)}, transports...)
  	}
  
-@@ -121,27 +154,37 @@
+@@ -121,27 +154,37 @@ func buildOptions(cfg *P2PConfig, privateKey *ecdsa.PrivateKey) ([]libp2p.Option
  
  	options = append(options, libp2p.Security(noise.ID, noise.New), libp2p.DisableRelay())
  
@@ -89,13 +89,6 @@
 -	externalAddr := cfg.HostAddress
 -	if externalAddr == "" && cfg.ExternalIP != nil {
 -		externalAddr = cfg.ExternalIP.String()
--	}
--	if externalAddr != "" {
--		host, err := manet.FromIP(net.ParseIP(externalAddr))
--		if err == nil {
--			options = append(options, libp2p.AddrsFactory(func(addrs []multiaddr.Multiaddr) []multiaddr.Multiaddr {
--				return appendAdvertisedAddresses(addrs, host)
--			}))
 +	// Prefer an explicit HostAddress; otherwise advertise the NAT-resolved IPv4
 +	// and the auto-detected IPv6 address.
 +	var externalIPs []net.IP
@@ -110,7 +103,13 @@
 +		if cfg.ExternalIP6 != nil && !cfg.ExternalIP6.Equal(cfg.ExternalIP) {
 +			externalIPs = append(externalIPs, cfg.ExternalIP6)
 +		}
-+	}
+ 	}
+-	if externalAddr != "" {
+-		host, err := manet.FromIP(net.ParseIP(externalAddr))
+-		if err == nil {
+-			options = append(options, libp2p.AddrsFactory(func(addrs []multiaddr.Multiaddr) []multiaddr.Multiaddr {
+-				return appendAdvertisedAddresses(addrs, host)
+-			}))
 +	var externalHosts []multiaddr.Multiaddr
 +	for _, ip := range externalIPs {
 +		if host, err := manet.FromIP(ip); err == nil {
@@ -137,7 +136,7 @@
  
 --- a/cl/p2p/p2p.go
 +++ b/cl/p2p/p2p.go
-@@ -52,8 +52,9 @@
+@@ -52,8 +52,9 @@ type P2PConfig struct {
  	// NAT is the NAT interface used to resolve the external IP for discv5 ENR and
  	// libp2p multiaddrs. When set, ExternalIP is populated at startup via ExternalIP().
  	// Supports extip:<IP>, stun, upnp, pmp modes (same as devp2p --nat flag).
@@ -149,7 +148,7 @@
  
  	MaxPeerCount uint64
  	// TrustedCIDRs are exempt from every per-address and per-block cap; each shares one limit, except
-@@ -93,12 +94,24 @@
+@@ -96,12 +97,24 @@ func NewP2Pmanager(ctx context.Context, cfg *P2PConfig, logger log.Logger, ethCl
  	// the same public address. ExtIP resolves immediately; STUN/UPnP make network calls.
  	if cfg.NAT != nil {
  		if extIP, err := cfg.NAT.ExternalIP(); err == nil {
@@ -175,7 +174,7 @@
  
  	// Setup discovery
  	enodes := make([]*enode.Node, len(cfg.NetworkConfig.BootNodes))
-@@ -287,15 +300,8 @@
+@@ -317,15 +330,8 @@ func (p *p2pManager) setupENR() error {
  		panic("local node is nil")
  	}
  	if p.cfg.QUICPort != 0 {
@@ -195,7 +194,7 @@
  	if err != nil {
 --- a/cl/p2p/p2p_localnode.go
 +++ b/cl/p2p/p2p_localnode.go
-@@ -44,7 +44,8 @@
+@@ -44,7 +44,8 @@ func newLocalNode(
  	ctx context.Context,
  	privKey *ecdsa.PrivateKey,
  	ipAddr net.IP,
@@ -205,7 +204,7 @@
  	udpPort, tcpPort int,
  	tmpDir string,
  	logger log.Logger,
-@@ -58,31 +59,64 @@
+@@ -58,31 +59,64 @@ func newLocalNode(
  	localNode.Set(enr.UDP(udpPort))
  	if tcpPort != 0 {
  		localNode.Set(enr.TCP(tcpPort))
@@ -288,7 +287,7 @@
  	}
  
  	return localNode, nil
-@@ -114,10 +148,14 @@
+@@ -114,10 +148,14 @@ func NewUDPv5Listener(ctx context.Context, cfg *P2PConfig, discCfg discover.Conf
  		return nil, fmt.Errorf("bad ip address provided, %s was provided", ipAddr)
  	}
  
@@ -307,7 +306,7 @@
  		bindIP, networkVersion = ip.To4(), "udp4"
  	} else {
  		bindIP, networkVersion = ip.To16(), "udp6"
-@@ -128,12 +166,16 @@
+@@ -128,12 +166,16 @@ func NewUDPv5Listener(ctx context.Context, cfg *P2PConfig, discCfg discover.Conf
  		Port: port,
  	}
  	conn, err := net.ListenUDP(networkVersion, udpAddr)
@@ -327,7 +326,7 @@
  	}
 --- a/cl/p2p/p2p_localnode_test.go
 +++ b/cl/p2p/p2p_localnode_test.go
-@@ -53,7 +53,7 @@
+@@ -53,7 +53,7 @@ func TestNewLocalNodeOmitsZeroTCPPort(t *testing.T) {
  	privKey, err := crypto.GenerateKey()
  	require.NoError(t, err)
  
@@ -338,7 +337,7 @@
  
 --- a/cmd/utils/flags.go
 +++ b/cmd/utils/flags.go
-@@ -1999,6 +1999,9 @@
+@@ -2145,6 +2145,9 @@ func SetEthConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
  	cfg.CaplinConfig.EnableUPnP = ctx.Bool(CaplinEnableUPNPlag.Name)
  	cfg.CaplinConfig.LocalDiscovery = ctx.Bool(CaplinLocalDiscoveryFlag.Name)
  	cfg.CaplinConfig.CaplinNAT = ctx.String(CaplinNATFlag.Name)
@@ -348,77 +347,6 @@
  	var err error
  	cfg.CaplinConfig.MaxInboundTrafficPerPeer, err = datasize.ParseString(ctx.String(CaplinMaxInboundTrafficPerPeerFlag.Name))
  	if err != nil {
---- a/p2p/server.go
-+++ b/p2p/server.go
-@@ -465,20 +465,18 @@
- 
- 	switch srv.NAT.(type) {
- 	case nil:
--		// No NAT interface, do nothing.
-+		// No NAT interface, still advertise a local global IPv6 address if present.
-+		srv.setAutoIPv6()
-+		srv.updateLocalNodeStaticAddrCache()
- 	case nat.ExtIP:
- 		// ExtIP doesn't block, set the IP right away.
- 		ip, _ := srv.NAT.ExternalIP()
--		srv.localnode.SetStaticIP(ip)
--		srv.updateLocalNodeStaticAddrCache()
-+		srv.setStaticIP(ip)
- 	case nat.STUN:
- 		// STUN-discovered IPs can change while running, so keep re-resolving.
- 		tracker := &externalIPTracker{
- 			nat: srv.NAT,
--			set: func(ip net.IP) {
--				srv.localnode.SetStaticIP(ip)
--				srv.updateLocalNodeStaticAddrCache()
--			},
-+			set: srv.setStaticIP,
- 			logger: srv.logger,
- 		}
- 		srv.loopWG.Go(func() {
-@@ -492,8 +490,7 @@
- 			defer dbg.LogPanic()
- 			if ip, err := srv.NAT.ExternalIP(); err == nil {
- 				srv.logger.Info("NAT ExternalIP resolved", "ip", ip)
--				srv.localnode.SetStaticIP(ip)
--				srv.updateLocalNodeStaticAddrCache()
-+				srv.setStaticIP(ip)
- 			} else {
- 				srv.logger.Warn("NAT ExternalIP resolution has failed, try to pass a different --nat option", "err", err)
- 			}
-@@ -502,6 +499,22 @@
- 	return nil
- }
- 
-+// setStaticIP advertises ip and, when it is IPv4, also advertises a local
-+// global IPv6 address so the node remains reachable over both families.
-+func (srv *Server) setStaticIP(ip net.IP) {
-+	srv.localnode.SetStaticIP(ip)
-+	if ip.To4() != nil {
-+		srv.setAutoIPv6()
-+	}
-+	srv.updateLocalNodeStaticAddrCache()
-+}
-+
-+func (srv *Server) setAutoIPv6() {
-+	if ip6 := nat.LocalIPv6(); ip6 != nil {
-+		srv.localnode.SetStaticIP(ip6)
-+	}
-+}
-+
- func (srv *Server) setupDiscovery(ctx context.Context) error {
- 	srv.discmix = enode.NewFairMix(discmixTimeout)
- 
-@@ -666,6 +679,9 @@
- 	// Update the local node record and map the TCP listening port if NAT is configured.
- 	if tcp, ok := listener.Addr().(*net.TCPAddr); ok {
- 		srv.localnode.Set(enr.TCP(tcp.Port))
-+		if tcp.IP.To4() == nil {
-+			srv.localnode.Set(enr.TCP6(tcp.Port))
-+		}
- 		srv.updateLocalNodeStaticAddrCache()
- 
- 		if !tcp.IP.IsLoopback() && (srv.NAT != nil) && srv.NAT.SupportsMapping() {
 --- /dev/null
 +++ b/p2p/nat/ipv6.go
 @@ -0,0 +1,97 @@
@@ -519,3 +447,74 @@
 +	}
 +	return fallback
 +}
+--- a/p2p/server.go
++++ b/p2p/server.go
+@@ -479,20 +479,18 @@ func (srv *Server) setupLocalNode() error {
+ 
+ 	switch srv.NAT.(type) {
+ 	case nil:
+-		// No NAT interface, do nothing.
++		// No NAT interface, still advertise a local global IPv6 address if present.
++		srv.setAutoIPv6()
++		srv.updateLocalNodeStaticAddrCache()
+ 	case nat.ExtIP:
+ 		// ExtIP doesn't block, set the IP right away.
+ 		ip, _ := srv.NAT.ExternalIP()
+-		srv.localnode.SetStaticIP(ip)
+-		srv.updateLocalNodeStaticAddrCache()
++		srv.setStaticIP(ip)
+ 	case nat.STUN:
+ 		// STUN-discovered IPs can change while running, so keep re-resolving.
+ 		tracker := &externalIPTracker{
+ 			nat: srv.NAT,
+-			set: func(ip net.IP) {
+-				srv.localnode.SetStaticIP(ip)
+-				srv.updateLocalNodeStaticAddrCache()
+-			},
++			set: srv.setStaticIP,
+ 			logger: srv.logger,
+ 		}
+ 		srv.loopWG.Go(func() {
+@@ -506,8 +504,7 @@ func (srv *Server) setupLocalNode() error {
+ 			defer dbg.LogPanic()
+ 			if ip, err := srv.NAT.ExternalIP(); err == nil {
+ 				srv.logger.Info("NAT ExternalIP resolved", "ip", ip)
+-				srv.localnode.SetStaticIP(ip)
+-				srv.updateLocalNodeStaticAddrCache()
++				srv.setStaticIP(ip)
+ 			} else {
+ 				srv.logger.Warn("NAT ExternalIP resolution has failed, try to pass a different --nat option", "err", err)
+ 			}
+@@ -516,6 +513,22 @@ func (srv *Server) setupLocalNode() error {
+ 	return nil
+ }
+ 
++// setStaticIP advertises ip and, when it is IPv4, also advertises a local
++// global IPv6 address so the node remains reachable over both families.
++func (srv *Server) setStaticIP(ip net.IP) {
++	srv.localnode.SetStaticIP(ip)
++	if ip.To4() != nil {
++		srv.setAutoIPv6()
++	}
++	srv.updateLocalNodeStaticAddrCache()
++}
++
++func (srv *Server) setAutoIPv6() {
++	if ip6 := nat.LocalIPv6(); ip6 != nil {
++		srv.localnode.SetStaticIP(ip6)
++	}
++}
++
+ func (srv *Server) setupDiscovery(ctx context.Context, listenAddr string) (err error) {
+ 	srv.discmix = enode.NewFairMix(discmixTimeout)
+ 
+@@ -688,6 +701,9 @@ func (srv *Server) setupListening() error {
+ 	// Update the local node record and map the TCP listening port if NAT is configured.
+ 	if tcp, ok := listener.Addr().(*net.TCPAddr); ok {
+ 		srv.localnode.Set(enr.TCP(tcp.Port))
++		if tcp.IP.To4() == nil {
++			srv.localnode.Set(enr.TCP6(tcp.Port))
++		}
+ 		srv.updateLocalNodeStaticAddrCache()
+ 
+ 		if !tcp.IP.IsLoopback() && (srv.NAT != nil) && srv.NAT.SupportsMapping() {
