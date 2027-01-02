@@ -174,6 +174,12 @@
           permissions = {
             allow = [
               "read_file(*)"
+              # sbox only bind-mounts concrete read_file paths; expose NixOS store and profiles for $PATH
+              "read_file(/nix/store)"
+              "read_file(/nix/var/nix/profiles)"
+              "read_file(/run/current-system)"
+              "read_file(/etc/profiles)"
+              "read_file(/etc/static)"
               "write_file(/tmp/opencode)"
             ]
             ++ map (server: "mcp(${server}/*)") mcpServers
