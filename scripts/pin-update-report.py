@@ -36,7 +36,7 @@ STATUS_SYMBOLS = {
     "Mixed": "~",
 }
 
-FETCH_RE = re.compile(r"these \d+ paths? will be fetched \([^)]+\)")
+FETCH_RE = re.compile(r"(?:these (\d+) paths?|this path) will be fetched \(([^,)]+)")
 
 
 class CommitEntry(BaseModel):
@@ -337,17 +337,43 @@ def normalize_dix_diffs(diffs: list[dict]) -> list[tuple[str, str, str]]:
 
 def split_host_diffs(
     host_diffs: dict[str, list[tuple[str, str, str]]],
-) -> tuple[list[tuple[str, str, str]], dict[str, list[tuple[str, str, str]]]]:
-    shared_set = (
-        set.intersection(*(set(v) for v in host_diffs.values()))
-        if len(host_diffs) >= 2
-        else set()
-    )
-    host_only = {
-        host: sorted(set(entries) - shared_set)
-        for host, entries in sorted(host_diffs.items())
+) -> tuple[
+    list[tuple[str, str, str]],
+    list[tuple[tuple[str, ...], list[tuple[str, str, str]]]],
+    dict[str, list[tuple[str, str, str]]],
+]:
+    host_count = len(host_diffs)
+    by_entry: dict[tuple[str, str, str], set[str]] = {}
+    for host, entries in host_diffs.items():
+        for entry in entries:
+            by_entry.setdefault(entry, set()).add(host)
+
+    shared_all: list[tuple[str, str, str]] = []
+    subsets: dict[tuple[str, ...], list[tuple[str, str, str]]] = {}
+    host_only: dict[str, list[tuple[str, str, str]]] = {
+        host: [] for host in sorted(host_diffs)
     }
-    return sorted(shared_set), host_only
+
+    for entry, entry_hosts in by_entry.items():
+        if host_count >= 2 and len(entry_hosts) == host_count:
+            shared_all.append(entry)
+        elif len(entry_hosts) >= 2:
+            group = tuple(sorted(entry_hosts))
+            subsets.setdefault(group, []).append(entry)
+        else:
+            host_only[next(iter(entry_hosts))].append(entry)
+
+    shared_subsets = [
+        (group, sorted(entries))
+        for group, entries in sorted(
+            subsets.items(), key=lambda item: (-len(item[0]), item[0])
+        )
+    ]
+    return (
+        sorted(shared_all),
+        shared_subsets,
+        {host: sorted(entries) for host, entries in host_only.items()},
+    )
 
 
 def render_diff_lines(entries: list[tuple[str, str, str]]) -> str:
@@ -390,7 +416,7 @@ def build_dix_diff(hosts: dict, dix_bin: str) -> str:
         except json.JSONDecodeError as exc:
             errors[host] = f"invalid dix JSON output: {exc}"
 
-    shared, host_only = split_host_diffs(host_diffs)
+    shared, shared_subsets, host_only = split_host_diffs(host_diffs)
     sections = ["### Shared across all hosts", ""]
 
     if len(host_diffs) < 2:
@@ -404,15 +430,30 @@ def build_dix_diff(hosts: dict, dix_bin: str) -> str:
             wrap_details(
                 render_diff_lines(shared),
                 f"Show {len(shared)} shared changes",
-                threshold=25,
+                threshold=10,
             ).rstrip()
         )
         sections.append("")
 
+    if shared_subsets:
+        sections.extend(["### Shared across multiple hosts", ""])
+        for group, entries in shared_subsets:
+            heading = ", ".join(f"`{h}`" for h in group)
+            sections.extend([f"#### {heading}", ""])
+            sections.append(
+                wrap_details(
+                    render_diff_lines(entries),
+                    f"Show {len(entries)} shared changes",
+                    threshold=8,
+                ).rstrip()
+                + "\n"
+            )
+
     sections.extend(["### Host-only changes", ""])
+    empty_hosts: list[str] = []
     for host in sorted(hosts):
-        sections.extend([f"#### `{host}`", ""])
         if host in errors:
+            sections.extend([f"#### `{host}`", ""])
             sections.append(
                 wrap_details(
                     f"```\n{errors[host]}\n```", "Evaluation/diff error", force=True
@@ -421,16 +462,20 @@ def build_dix_diff(hosts: dict, dix_bin: str) -> str:
             continue
         entries = host_only.get(host, [])
         if not entries:
-            sections.append("_No host-only changes._\n")
+            empty_hosts.append(host)
             continue
+        sections.extend([f"#### `{host}`", ""])
         sections.append(
             wrap_details(
                 render_diff_lines(entries),
                 f"Show {len(entries)} host-only changes",
-                threshold=20,
+                threshold=8,
             ).rstrip()
             + "\n"
         )
+    if empty_hosts:
+        names = ", ".join(f"`{h}`" for h in empty_hosts)
+        sections.append(f"_No host-only changes: {names}._\n")
 
     return "\n".join(sections).rstrip() + "\n"
 
@@ -447,7 +492,12 @@ def is_trivial_derivation(meta: dict) -> bool:
 
 def parse_dry_run(stderr: str) -> tuple[str, list[str]]:
     match = FETCH_RE.search(stderr)
-    fetched = match.group(0) if match else "0 paths"
+    if match:
+        count = match.group(1) or "1"
+        download = match.group(2).removesuffix(" download").strip()
+        fetched = f"{count} ({download})"
+    else:
+        fetched = "0"
     drvs = []
     in_build = False
     for line in stderr.splitlines():
@@ -582,20 +632,20 @@ def render_weather_md(merged: WeatherAndBuilds) -> str:
     for host, info in sorted(merged.hosts.items()):
         arch = info.system or "—"
         if info.error:
-            rows.append([f"`{host}`", f"`{arch}`", "—", "—", "—", "eval failed"])
+            rows.append([f"`{host}`", f"`{arch}`", "—", "—", "—", "❌ eval failed"])
             continue
         fail_count = failed_by_host.get(host, 0)
         if fail_count:
-            status = f"{fail_count} build failure{'s' if fail_count != 1 else ''}"
+            status = f"❌ {fail_count} failure{'s' if fail_count != 1 else ''}"
         elif info.uncached and info.system not in merged.builds.checked_arches:
-            status = "untested/timed out"
+            status = "⚠️ untested/timed out"
         else:
-            status = "ok"
+            status = "✅ ok"
         rows.append(
             [
                 f"`{host}`",
                 f"`{arch}`",
-                info.fetched_summary or "0 paths",
+                info.fetched_summary or "0",
                 info.trivial_local_count,
                 len(info.uncached),
                 status,
@@ -608,9 +658,9 @@ def render_weather_md(merged: WeatherAndBuilds) -> str:
             headers=[
                 "Host",
                 "Arch",
-                "Cached fetches",
-                "Local trivial",
-                "Uncached builds",
+                "Cached",
+                "Trivial",
+                "Uncached",
                 "Status",
             ],
             tablefmt="github",
@@ -787,12 +837,19 @@ def render_nixploit_md(report: NixploitReport) -> str:
             ]
         )
     if report.errors:
-        parts.append("\n### Scan errors\n")
-        for host, err in sorted(report.errors.items()):
-            parts.append(
-                f"- `{host}`\n\n"
-                + wrap_details(f"```\n{err}\n```", "Error", force=True).rstrip()
-            )
+        names = ", ".join(f"`{h}`" for h in sorted(report.errors))
+        body = "\n\n".join(
+            f"**`{host}`**\n\n```\n{err}\n```"
+            for host, err in sorted(report.errors.items())
+        )
+        parts.append(
+            "\n"
+            + wrap_details(
+                body,
+                f"Scan errors ({len(report.errors)} host(s): {names})",
+                force=True,
+            ).rstrip()
+        )
 
     return "\n".join(parts).rstrip() + "\n"
 
@@ -1211,15 +1268,26 @@ def self_test() -> None:
     ]
     shared_entry = normalize_dix_diffs(sample_dix)
     assert shared_entry == [("openssl", "Upgraded", "3.4.0 -> 3.4.1")]
-    shared, host_only = split_host_diffs(
+    shared, shared_subsets, host_only = split_host_diffs(
         {
-            "a": shared_entry + [("caddy", "Upgraded", "2.9.0 -> 2.9.1")],
-            "b": shared_entry + [("niri", "Upgraded", "26.11 -> 26.12")],
+            "a": shared_entry
+            + [
+                ("furmark", "Upgraded", "2.11 -> 2.12"),
+                ("caddy", "Upgraded", "2.9.0 -> 2.9.1"),
+            ],
+            "b": shared_entry
+            + [
+                ("furmark", "Upgraded", "2.11 -> 2.12"),
+                ("niri", "Upgraded", "26.11 -> 26.12"),
+            ],
+            "c": shared_entry + [("tmux", "Downgraded", "3.8 -> 3.8b")],
         }
     )
     assert shared == [("openssl", "Upgraded", "3.4.0 -> 3.4.1")]
+    assert shared_subsets == [(("a", "b"), [("furmark", "Upgraded", "2.11 -> 2.12")])]
     assert host_only["a"] == [("caddy", "Upgraded", "2.9.0 -> 2.9.1")]
     assert host_only["b"] == [("niri", "Upgraded", "26.11 -> 26.12")]
+    assert host_only["c"] == [("tmux", "Downgraded", "3.8 -> 3.8b")]
 
     assert is_trivial_derivation({"system": "builtin"})
     assert is_trivial_derivation({"structuredAttrs": {"preferLocalBuild": True}})
@@ -1234,7 +1302,7 @@ def self_test() -> None:
         "  /nix/store/bbb-bar.drv\n"
         "these 5 paths will be fetched (10 MiB download, 20 MiB unpacked):\n"
     )
-    assert fetched == "these 5 paths will be fetched (10 MiB download, 20 MiB unpacked)"
+    assert fetched == "5 (10 MiB)"
     assert drvs == ["/nix/store/aaa-foo.drv", "/nix/store/bbb-bar.drv"]
 
     merged = merge_weather_and_builds(
@@ -1280,9 +1348,9 @@ def self_test() -> None:
         ],
     )
     md = render_weather_md(merged)
-    assert "1 build failure" in md
-    assert "eval failed" in md
-    assert "untested/timed out" in md
+    assert "❌ 1 failure" in md
+    assert "❌ eval failed" in md
+    assert "⚠️ untested/timed out" in md
     assert "pkg-a" in md and "compile error" in md and "pkg-ok" in md
 
     cve_report = diff_nixploit_findings(
