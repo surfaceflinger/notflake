@@ -4,7 +4,7 @@
     let
       # schizofox does not expose finalPackage; reuse the configured package from home.packages
       schizofox = lib.findFirst (
-        p: (p.pname or "") == "firefox-esr"
+        p: (p.pname or "") == "firefox"
       ) (throw "schizofox package missing from home.packages") config.home.packages;
     in
     {

@@ -17,7 +17,22 @@
       programs.schizofox = {
         enable = true;
         package =
-          inputs.flake-firefox-nightly.packages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-bin.unwrapped;
+          let
+            unwrapped =
+              inputs.flake-firefox-nightly.packages.${pkgs.stdenv.hostPlatform.system}.firefox-esr-bin.unwrapped;
+          in
+          pkgs.symlinkJoin {
+            inherit (unwrapped)
+              name
+              pname
+              version
+              passthru
+              meta
+              ;
+            paths = [ unwrapped ];
+            # schizofox hardcodes $out/bin/firefox while firefox-esr-bin only ships bin/firefox-esr
+            postBuild = "ln -s firefox-esr $out/bin/firefox";
+          };
 
         security = {
           sandbox.enable = false;
@@ -25,14 +40,18 @@
           maxTabsUndo = 0;
         };
 
-        wrapperArgs.extraPolicies = {
-          PromptForDownloadLocation = false;
-          # the boolean policy would also clear cookies and site storage
-          SanitizeOnShutdown = {
-            # clearing history on shutdown wipes sessionstore (open and pinned tabs)
-            History = false;
-            FormData = true;
-            SiteSettings = false;
+        wrapperArgs = {
+          # schizofox hardcodes $out/bin/firefox while firefox-esr-bin sets binaryName = "firefox-esr"
+          applicationName = "firefox";
+          extraPolicies = {
+            PromptForDownloadLocation = false;
+            # the boolean policy would also clear cookies and site storage
+            SanitizeOnShutdown = {
+              # clearing history on shutdown wipes sessionstore (open and pinned tabs)
+              History = false;
+              FormData = true;
+              SiteSettings = false;
+            };
           };
         };
 
