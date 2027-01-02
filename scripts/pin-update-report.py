@@ -93,6 +93,7 @@ class BuildItem(BaseModel):
 
 class BuildFailure(BuildItem):
     log_tail: str = ""
+    unfinished: list[BuildItem] = Field(default_factory=list)
 
 
 class BuildResult(BaseModel):
@@ -328,6 +329,8 @@ def normalize_dix_diffs(diffs: list[dict]) -> list[tuple[str, str, str]]:
     seen: set[tuple[str, str, str]] = set()
     for entry in diffs:
         if entry.get("kind") != "version":
+            continue
+        if entry.get("name", "").startswith("nixos-system-"):
             continue
         formatted = format_versions(entry.get("versions", []))
         if formatted:
@@ -679,6 +682,25 @@ def render_weather_md(merged: WeatherAndBuilds) -> str:
                     force=True,
                 )
             )
+            if item.unfinished:
+                unfinished_lines = "\n".join(
+                    f"- `{u.name}` — `{u.drv}`" for u in item.unfinished
+                )
+                out.append(
+                    wrap_details(
+                        unfinished_lines,
+                        f"Show {len(item.unfinished)} unfinished targets",
+                        force=True,
+                    )
+                )
+                retry_args = " ".join(f"'{u.drv}^*'" for u in item.unfinished)
+                out.append(
+                    wrap_details(
+                        f"```sh\nnix build --no-link --keep-going {retry_args}\n```",
+                        "Retry command",
+                        force=True,
+                    )
+                )
 
     if merged.builds.passed:
         pass_body = "\n".join(
@@ -1120,6 +1142,15 @@ def check_builds(
             unfinished.append(target)
 
     if timed_out and unfinished:
+        unfinished_items = [
+            BuildItem(
+                name=target.name,
+                drv=target.drv,
+                hosts=target.hosts,
+                arch=target.system,
+            )
+            for target in unfinished
+        ]
         failed.append(
             BuildFailure(
                 name=f"build-timeout ({len(unfinished)} unfinished)",
@@ -1129,6 +1160,7 @@ def check_builds(
                     f"Build timed out after {build_timeout}s; "
                     f"{len(passed)}/{len(targets)} targets built."
                 ),
+                unfinished=unfinished_items,
             )
         )
     else:
@@ -1265,9 +1297,18 @@ def self_test() -> None:
                 {"kind": "added", "version": {"name": "1.0.0.tar.gz", "amount": 1}}
             ],
         },
+        {
+            "name": "nixos-system-a",
+            "status": "Upgraded",
+            "kind": "version",
+            "versions": [
+                {"kind": "added", "version": {"name": "27.05.20270101", "amount": 1}}
+            ],
+        },
     ]
     shared_entry = normalize_dix_diffs(sample_dix)
     assert shared_entry == [("openssl", "Upgraded", "3.4.0 -> 3.4.1")]
+    assert all(name != "nixos-system-a" for name, _, _ in shared_entry)
     shared, shared_subsets, host_only = split_host_diffs(
         {
             "a": shared_entry
@@ -1352,6 +1393,42 @@ def self_test() -> None:
     assert "❌ eval failed" in md
     assert "⚠️ untested/timed out" in md
     assert "pkg-a" in md and "compile error" in md and "pkg-ok" in md
+
+    timeout_md = render_weather_md(
+        merge_weather_and_builds(
+            WeatherReport(
+                hosts={"h1": HostWeather(system="x86_64-linux")},
+            ),
+            [
+                BuildResult(
+                    arch="x86_64-linux",
+                    total=2,
+                    passed=[
+                        BuildItem(name="pkg-ok", drv="/nix/store/ok.drv", hosts=["h1"])
+                    ],
+                    failed=[
+                        BuildFailure(
+                            name="build-timeout (1 unfinished)",
+                            drv="timeout",
+                            hosts=["h1"],
+                            log_tail="Build timed out after 8400s; 1/2 targets built.",
+                            unfinished=[
+                                BuildItem(
+                                    name="pkg-b",
+                                    drv="/nix/store/b.drv",
+                                    hosts=["h1"],
+                                    arch="x86_64-linux",
+                                )
+                            ],
+                        )
+                    ],
+                )
+            ],
+        )
+    )
+    assert "Show 1 unfinished targets" in timeout_md
+    assert "/nix/store/b.drv" in timeout_md
+    assert "Retry command" in timeout_md
 
     cve_report = diff_nixploit_findings(
         {
