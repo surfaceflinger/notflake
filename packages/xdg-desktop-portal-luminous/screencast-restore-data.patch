@@ -1,0 +1,374 @@
+diff --git i/src/screencast.rs w/src/screencast.rs
+index 816b2fd..da99433 100644
+--- i/src/screencast.rs
++++ w/src/screencast.rs
+@@ -42,6 +42,56 @@ struct SessionCreateResult {
+     session_id: String,
+ }
+ 
++const SCREENCAST_RESTORE_VENDOR: &str = "luminous";
++const SCREENCAST_RESTORE_VERSION: u32 = 1;
++
++#[derive(Type, Debug, Deserialize, Serialize, Clone)]
++#[zvariant(signature = "(suv)")]
++pub struct ScreenCastRestoreData {
++    pub vendor: String,
++    pub version: u32,
++    pub data: OwnedVariant,
++}
++
++#[derive(Debug, PartialEq, Eq)]
++enum RestoredSource {
++    Monitor(String),
++    Window(String),
++}
++
++impl RestoredSource {
++    fn from_restore_data(restore: &ScreenCastRestoreData) -> Option<Self> {
++        if restore.vendor != SCREENCAST_RESTORE_VENDOR
++            || restore.version != SCREENCAST_RESTORE_VERSION
++        {
++            return None;
++        }
++        let Variant::Str(encoded) = &*restore.data else {
++            return None;
++        };
++        if let Some(name) = encoded.strip_prefix("monitor:") {
++            Some(Self::Monitor(name.to_owned()))
++        } else {
++            encoded
++                .strip_prefix("window:")
++                .map(|id| Self::Window(id.to_owned()))
++        }
++    }
++
++    fn to_restore_data(&self) -> ScreenCastRestoreData {
++        let encoded = match self {
++            Self::Monitor(name) => format!("monitor:{name}"),
++            Self::Window(id) => format!("window:{id}"),
++        };
++        ScreenCastRestoreData {
++            vendor: SCREENCAST_RESTORE_VENDOR.to_owned(),
++            version: SCREENCAST_RESTORE_VERSION,
++            data: OwnedVariant::try_from(Variant::from(encoded.as_str()))
++                .expect("string converts to owned variant"),
++        }
++    }
++}
++
+ #[derive(Type, Debug, Default, Serialize, Deserialize)]
+ /// Specified options for a [`Screencast::select_sources`] request.
+ #[zvariant(signature = "dict")]
+@@ -57,7 +107,7 @@ pub struct SelectSourcesOptions {
+     #[serde(with = "optional", skip_serializing_if = "Option::is_none", default)]
+     pub cursor_mode: Option<CursorMode>,
+     #[serde(with = "optional", skip_serializing_if = "Option::is_none", default)]
+-    pub restore_token: Option<String>,
++    pub restore_data: Option<ScreenCastRestoreData>,
+     #[serde(with = "optional", skip_serializing_if = "Option::is_none", default)]
+     pub persist_mode: Option<PersistMode>,
+ }
+@@ -89,7 +139,7 @@ struct StartReturnValue {
+     #[serde(with = "as_variant")]
+     persist_mode: u32,
+     #[serde(with = "optional", skip_serializing_if = "Option::is_none", default)]
+-    restore_token: Option<String>,
++    restore_data: Option<ScreenCastRestoreData>,
+ }
+ 
+ pub struct CastSessionData {
+@@ -233,63 +283,94 @@ impl ScreenCastBackend {
+ 
+         let show_cursor = current_session.cursor_mode.show_cursor();
+         let connection = libwayshot::WayshotConnection::new().unwrap();
+-
+-        use iced::widget::image;
+         let top_levels = connection.get_all_toplevels();
+-        let mut top_levels_iced = vec![];
+-        use std::sync::mpsc;
+-        // NOTE: seems that when we shot the screen first time, it will influence the status later
+-        if self.toplevel_capture_support {
+-            top_levels_iced = {
+-                let tasks: Vec<(TopLevel, mpsc::Receiver<Option<image::Handle>>)> = top_levels
+-                    .iter()
+-                    .map(|top_level| {
+-                        let way_conn = connection.try_clone();
+-                        let (sender, receiver) = mpsc::channel();
+-
+-                        let top_level2 = top_level.clone();
+-                        std::thread::spawn(move || {
+-                            let Ok(way_conn) = way_conn else {
+-                                return;
+-                            };
+-
+-                            let image = way_conn
+-                                .screenshot_toplevel(top_level2, show_cursor)
+-                                .map(|data| {
+-                                    let rgba_data = data.to_rgba8();
+-                                    image::Handle::from_rgba(
+-                                        rgba_data.width(),
+-                                        rgba_data.height(),
+-                                        rgba_data.into_raw(),
+-                                    )
+-                                })
+-                                .ok();
+-                            let _ = sender.send(image);
+-                        });
+-                        (top_level.clone(), receiver)
+-                    })
+-                    .collect();
+-                tasks
+-                    .into_iter()
+-                    .map(|(top_level, receiver)| TopLevelInfo {
+-                        top_level,
+-                        image: receiver
+-                            .recv_timeout(std::time::Duration::from_millis(500))
+-                            .unwrap_or(None),
+-                    })
+-                    .collect()
+-            };
+-        }
+         let outputs = connection.get_all_outputs();
+ 
+-        let (target, source_type) = if SERVER_SOCK.exists() {
++        let restored = current_session
++            .screencast_restore_data
++            .as_ref()
++            .and_then(RestoredSource::from_restore_data)
++            .and_then(|source| match &source {
++                RestoredSource::Monitor(name) => outputs
++                    .iter()
++                    .find(|output| output.name == *name)
++                    .map(|output| {
++                        (
++                            CastTarget::Screen(output.wl_output.clone()),
++                            SourceType::Monitor,
++                            source,
++                        )
++                    }),
++                RestoredSource::Window(id) if self.toplevel_capture_support => top_levels
++                    .iter()
++                    .find(|top_level| top_level.id_and_title() == *id)
++                    .map(|top_level| {
++                        (
++                            CastTarget::TopLevel(top_level.handle.clone()),
++                            SourceType::Window,
++                            source,
++                        )
++                    }),
++                RestoredSource::Window(_) => None,
++            });
++
++        let (target, source_type, selected_source) = if let Some(restored) = restored {
++            restored
++        } else if SERVER_SOCK.exists() {
+             let monitors: Vec<String> = outputs.iter().map(|output| output.name.clone()).collect();
+             let index = get_selection_from_socket(monitors)?;
++            let output = &outputs[index as usize];
+             (
+-                CastTarget::Screen(outputs[index as usize].wl_output.clone()),
++                CastTarget::Screen(output.wl_output.clone()),
+                 SourceType::Monitor,
++                RestoredSource::Monitor(output.name.clone()),
+             )
+         } else {
++            use iced::widget::image;
++            use std::sync::mpsc;
++            let mut top_levels_iced = vec![];
++            // NOTE: seems that when we shot the screen first time, it will influence the status later
++            if self.toplevel_capture_support {
++                top_levels_iced = {
++                    let tasks: Vec<(TopLevel, mpsc::Receiver<Option<image::Handle>>)> = top_levels
++                        .iter()
++                        .map(|top_level| {
++                            let way_conn = connection.try_clone();
++                            let (sender, receiver) = mpsc::channel();
++
++                            let top_level2 = top_level.clone();
++                            std::thread::spawn(move || {
++                                let Ok(way_conn) = way_conn else {
++                                    return;
++                                };
++
++                                let image = way_conn
++                                    .screenshot_toplevel(top_level2, show_cursor)
++                                    .map(|data| {
++                                        let rgba_data = data.to_rgba8();
++                                        image::Handle::from_rgba(
++                                            rgba_data.width(),
++                                            rgba_data.height(),
++                                            rgba_data.into_raw(),
++                                        )
++                                    })
++                                    .ok();
++                                let _ = sender.send(image);
++                            });
++                            (top_level.clone(), receiver)
++                        })
++                        .collect();
++                    tasks
++                        .into_iter()
++                        .map(|(top_level, receiver)| TopLevelInfo {
++                            top_level,
++                            image: receiver
++                                .recv_timeout(std::time::Duration::from_millis(500))
++                                .unwrap_or(None),
++                        })
++                        .collect()
++                };
++            }
+             // NOTE: seems that when we shot the screen first time, it will influence the status later
+             let outputs_iced: Vec<WlOutputInfo> = std::thread::scope(|scope| {
+                 let tasks: Vec<(OutputInfo, ScopedJoinHandle<Option<image::Handle>>)> = outputs
+@@ -339,14 +420,22 @@ impl ScreenCastBackend {
+                 return Ok(PortalResponse::Cancelled);
+             };
+             match select {
+-                CopySelect::Screen { index, .. } => (
+-                    CastTarget::Screen(outputs[index].wl_output.clone()),
+-                    SourceType::Monitor,
+-                ),
+-                CopySelect::Window { index, .. } => (
+-                    CastTarget::TopLevel(top_levels[index].handle.clone()),
+-                    SourceType::Window,
+-                ),
++                CopySelect::Screen { index, .. } => {
++                    let output = &outputs[index];
++                    (
++                        CastTarget::Screen(output.wl_output.clone()),
++                        SourceType::Monitor,
++                        RestoredSource::Monitor(output.name.clone()),
++                    )
++                }
++                CopySelect::Window { index, .. } => {
++                    let top_level = &top_levels[index];
++                    (
++                        CastTarget::TopLevel(top_level.handle.clone()),
++                        SourceType::Window,
++                        RestoredSource::Window(top_level.id_and_title()),
++                    )
++                }
+                 _ => {
+                     return Ok(PortalResponse::Cancelled);
+                 }
+@@ -367,6 +456,11 @@ impl ScreenCastBackend {
+         })
+         .await;
+ 
++        let restore_data = current_session
++            .persist_mode
++            .is_persist()
++            .then(|| selected_source.to_restore_data());
++
+         Ok(PortalResponse::Success(StartReturnValue {
+             streams: vec![Stream(
+                 node_id,
+@@ -375,7 +469,59 @@ impl ScreenCastBackend {
+                     ..Default::default()
+                 },
+             )],
+-            ..Default::default()
++            persist_mode: current_session.persist_mode as u32,
++            restore_data,
+         }))
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn restore_data_round_trip() {
++        let monitor = RestoredSource::Monitor("DP-1".to_owned());
++        assert_eq!(
++            RestoredSource::from_restore_data(&monitor.to_restore_data()),
++            Some(monitor)
++        );
++
++        let window = RestoredSource::Window("app:Title: with colon".to_owned());
++        assert_eq!(
++            RestoredSource::from_restore_data(&window.to_restore_data()),
++            Some(window)
++        );
++    }
++
++    #[test]
++    fn restore_data_rejects_foreign_or_invalid_values() {
++        let wrong_vendor = ScreenCastRestoreData {
++            vendor: "other".to_owned(),
++            version: SCREENCAST_RESTORE_VERSION,
++            data: OwnedVariant::try_from(Variant::from("monitor:DP-1")).unwrap(),
++        };
++        assert_eq!(RestoredSource::from_restore_data(&wrong_vendor), None);
++
++        let wrong_version = ScreenCastRestoreData {
++            vendor: SCREENCAST_RESTORE_VENDOR.to_owned(),
++            version: SCREENCAST_RESTORE_VERSION + 1,
++            data: OwnedVariant::try_from(Variant::from("monitor:DP-1")).unwrap(),
++        };
++        assert_eq!(RestoredSource::from_restore_data(&wrong_version), None);
++
++        let wrong_type = ScreenCastRestoreData {
++            vendor: SCREENCAST_RESTORE_VENDOR.to_owned(),
++            version: SCREENCAST_RESTORE_VERSION,
++            data: OwnedVariant::from(42u32),
++        };
++        assert_eq!(RestoredSource::from_restore_data(&wrong_type), None);
++
++        let unknown_prefix = ScreenCastRestoreData {
++            vendor: SCREENCAST_RESTORE_VENDOR.to_owned(),
++            version: SCREENCAST_RESTORE_VERSION,
++            data: OwnedVariant::try_from(Variant::from("virtual:0")).unwrap(),
++        };
++        assert_eq!(RestoredSource::from_restore_data(&unknown_prefix), None);
++    }
++}
+diff --git i/src/session.rs w/src/session.rs
+index 2f3bbd5..eebbe19 100644
+--- i/src/session.rs
++++ w/src/session.rs
+@@ -10,7 +10,7 @@ use crate::{
+     clipboard::remove_clipboard_session,
+     input_capture::remove_capture_session,
+     remotedesktop::{RestoreData, SelectDevicesOptions, remove_remote_session},
+-    screencast::{SelectSourcesOptions, remove_cast_session},
++    screencast::{ScreenCastRestoreData, SelectSourcesOptions, remove_cast_session},
+ };
+ 
+ pub static SESSIONS: LazyLock<Arc<Mutex<Vec<Session>>>> =
+@@ -24,7 +24,9 @@ pub async fn append_session(session: Session) {
+ #[must_use]
+ pub async fn remove_session(session: &Session) -> bool {
+     // It will always alive
+-    if matches!(session.persist_mode, PersistMode::Application) {
++    if session.session_type != SessionType::ScreenCast
++        && matches!(session.persist_mode, PersistMode::Application)
++    {
+         return false;
+     }
+     let mut sessions = SESSIONS.lock().await;
+@@ -151,6 +153,7 @@ pub struct Session {
+     pub screen_share_enabled: bool,
+     pub clipboard_requested: bool,
+     pub restore_data: Option<RestoreData>,
++    pub screencast_restore_data: Option<ScreenCastRestoreData>,
+ }
+ 
+ impl Session {
+@@ -166,6 +169,7 @@ impl Session {
+             screen_share_enabled: false,
+             clipboard_requested: false,
+             restore_data: None,
++            screencast_restore_data: None,
+         }
+     }
+     pub fn set_screencast_options(&mut self, options: SelectSourcesOptions) {
+@@ -180,6 +184,7 @@ impl Session {
+         if let Some(persist_mode) = options.persist_mode {
+             self.persist_mode = persist_mode;
+         }
++        self.screencast_restore_data = options.restore_data;
+     }
+ 
+     pub fn set_remote_options(&mut self, options: SelectDevicesOptions) {

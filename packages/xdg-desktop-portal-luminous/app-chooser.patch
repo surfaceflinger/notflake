@@ -1,0 +1,662 @@
+diff --git c/misc/luminous.portal w/misc/luminous.portal
+index 1d9a0b9..1a5eb09 100644
+--- c/misc/luminous.portal
++++ w/misc/luminous.portal
+@@ -1,3 +1,3 @@
+ [portal]
+ DBusName=org.freedesktop.impl.portal.desktop.luminous
+-Interfaces=org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.RemoteDesktop;org.freedesktop.impl.portal.InputCapture;org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Background;org.freedesktop.impl.portal.Clipboard;org.freedesktop.impl.portal.Usb
++Interfaces=org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.RemoteDesktop;org.freedesktop.impl.portal.InputCapture;org.freedesktop.impl.portal.Settings;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.Background;org.freedesktop.impl.portal.Clipboard;org.freedesktop.impl.portal.Usb;org.freedesktop.impl.portal.AppChooser
+diff --git c/src/app_chooser.rs w/src/app_chooser.rs
+new file mode 100644
+index 0000000..e0b9fe9
+--- /dev/null
++++ w/src/app_chooser.rs
+@@ -0,0 +1,253 @@
++use std::collections::HashMap;
++use std::path::PathBuf;
++use std::sync::{Arc, Mutex as StdMutex};
++
++use futures::{
++    SinkExt, StreamExt,
++    channel::mpsc::{Receiver, Sender},
++};
++use serde::Serialize;
++use tokio::sync::{Mutex, oneshot};
++use zbus::{
++    ObjectPath, OwnedObjectPath, OwnedVariant, Type, Variant,
++    as_variant::{self, optional},
++    fdo, interface,
++};
++
++use crate::PortalResponse;
++use crate::dialog::{AppChoiceEntry, CopySelect, Message};
++use crate::request::{RequestCloseAction, RequestInterface};
++
++#[derive(Type, Debug, Serialize)]
++#[zvariant(signature = "dict")]
++struct ChooseApplicationResult {
++    #[serde(with = "as_variant")]
++    choice: String,
++    #[serde(with = "optional", skip_serializing_if = "Option::is_none", default)]
++    activation_token: Option<String>,
++}
++
++fn option_str(options: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
++    match options.get(key).map(|v| &**v) {
++        Some(Variant::Str(s)) => Some(s.to_string()),
++        _ => None,
++    }
++}
++
++fn parse_desktop_name(contents: &str) -> Option<String> {
++    let mut in_entry = false;
++    for line in contents.lines() {
++        let trimmed = line.trim();
++        if trimmed.starts_with('[') && trimmed.ends_with(']') {
++            in_entry = trimmed == "[Desktop Entry]";
++            continue;
++        }
++        if in_entry && let Some(name) = trimmed.strip_prefix("Name=") {
++            let name = name.trim();
++            if !name.is_empty() {
++                return Some(name.to_owned());
++            }
++        }
++    }
++    None
++}
++
++fn desktop_search_dirs() -> Vec<PathBuf> {
++    let mut dirs = Vec::new();
++    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME").filter(|s| !s.is_empty()) {
++        dirs.push(PathBuf::from(data_home).join("applications"));
++    } else if let Some(home) = std::env::var_os("HOME").filter(|s| !s.is_empty()) {
++        dirs.push(PathBuf::from(home).join(".local/share/applications"));
++    }
++    let data_dirs = std::env::var("XDG_DATA_DIRS")
++        .ok()
++        .filter(|s| !s.is_empty())
++        .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
++    for dir in data_dirs.split(':').filter(|s| !s.is_empty()) {
++        dirs.push(PathBuf::from(dir).join("applications"));
++    }
++    dirs
++}
++
++fn resolve_app_label(desktop_id: &str) -> String {
++    let filename = if desktop_id.ends_with(".desktop") {
++        desktop_id.to_owned()
++    } else {
++        format!("{desktop_id}.desktop")
++    };
++    for dir in desktop_search_dirs() {
++        let path = dir.join(&filename);
++        if let Ok(contents) = std::fs::read_to_string(path)
++            && let Some(name) = parse_desktop_name(&contents)
++        {
++            return name;
++        }
++    }
++    desktop_id.to_owned()
++}
++
++fn build_entries_with<F>(
++    choices: &[String],
++    last_choice: Option<&str>,
++    mut resolve_label: F,
++) -> Vec<AppChoiceEntry>
++where
++    F: FnMut(&str) -> String,
++{
++    let mut entries: Vec<AppChoiceEntry> = choices
++        .iter()
++        .map(|id| AppChoiceEntry {
++            id: id.clone(),
++            label: resolve_label(id),
++        })
++        .collect();
++    if let Some(last) = last_choice.filter(|s| !s.is_empty())
++        && let Some(pos) = entries.iter().position(|e| e.id == last)
++    {
++        let entry = entries.remove(pos);
++        entries.insert(0, entry);
++    }
++    entries
++}
++
++fn build_entries(choices: &[String], last_choice: Option<&str>) -> Vec<AppChoiceEntry> {
++    build_entries_with(choices, last_choice, resolve_app_label)
++}
++
++pub struct AppChooserBackend {
++    pub sender: Sender<Message>,
++    pub receiver: Arc<Mutex<Receiver<CopySelect>>>,
++}
++
++#[interface(name = "org.freedesktop.impl.portal.AppChooser")]
++impl AppChooserBackend {
++    #[zbus(property, name = "version")]
++    fn version(&self) -> u32 {
++        2
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    async fn choose_application(
++        &self,
++        request_handle: ObjectPath<'_>,
++        _app_id: String,
++        _parent_window: String,
++        choices: Vec<String>,
++        options: HashMap<String, OwnedVariant>,
++        #[zbus(object_server)] server: &zbus::ObjectServer,
++    ) -> fdo::Result<PortalResponse<ChooseApplicationResult>> {
++        if choices.is_empty() {
++            return Ok(PortalResponse::Cancelled);
++        }
++
++        let last_choice = option_str(&options, "last_choice");
++        let activation_token = option_str(&options, "activation_token");
++        let title = if let Some(filename) = option_str(&options, "filename") {
++            format!("Open '{filename}' with")
++        } else if let Some(content_type) = option_str(&options, "content_type") {
++            format!("Choose an application for {content_type}")
++        } else {
++            "Choose an application".to_owned()
++        };
++
++        let entries = build_entries(&choices, last_choice.as_deref());
++        let handle_path: OwnedObjectPath = request_handle.into();
++        let (cancel_sender, cancel_receiver) = oneshot::channel();
++        server
++            .at(
++                handle_path.clone(),
++                RequestInterface {
++                    handle_path: handle_path.clone(),
++                    close_action: Some(RequestCloseAction {
++                        cancel_sender: Arc::new(StdMutex::new(Some(cancel_sender))),
++                        ui_sender: self.sender.clone(),
++                        close_message: Some(Message::CloseAppChooser),
++                    }),
++                },
++            )
++            .await?;
++
++        let mut receiver = self.receiver.lock().await;
++        let mut sender = self.sender.clone();
++        let selection = if sender
++            .send(Message::AppChooserDialog {
++                title,
++                entries,
++                last_choice,
++            })
++            .await
++            .is_err()
++        {
++            None
++        } else {
++            tokio::select! {
++                select = receiver.next() => select,
++                _ = cancel_receiver => None,
++            }
++        };
++        drop(receiver);
++
++        let _ = server
++            .remove::<RequestInterface, &OwnedObjectPath>(&handle_path)
++            .await;
++
++        match selection {
++            Some(CopySelect::AppChoice(choice)) => {
++                Ok(PortalResponse::Success(ChooseApplicationResult {
++                    choice,
++                    activation_token,
++                }))
++            }
++            _ => Ok(PortalResponse::Cancelled),
++        }
++    }
++
++    async fn update_choices(
++        &self,
++        _request_handle: ObjectPath<'_>,
++        choices: Vec<String>,
++    ) -> fdo::Result<()> {
++        let mut sender = self.sender.clone();
++        let _ = sender
++            .send(Message::AppChooserUpdateChoices {
++                entries: build_entries(&choices, None),
++            })
++            .await;
++        Ok(())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{build_entries_with, parse_desktop_name};
++
++    #[test]
++    fn parses_desktop_entry_name_only() {
++        let desktop = "\
++[Desktop Action new-window]
++Name=New Window
++
++[Desktop Entry]
++Name=Schizofox
++GenericName=Web Browser
++";
++        assert_eq!(parse_desktop_name(desktop).as_deref(), Some("Schizofox"));
++    }
++
++    #[test]
++    fn orders_last_choice_first() {
++        let choices = vec!["a.desktop".to_owned(), "b.desktop".to_owned()];
++        let entries = build_entries_with(&choices, Some("b.desktop"), |id| format!("App {id}"));
++        assert_eq!(entries[0].id, "b.desktop");
++        assert_eq!(entries[0].label, "App b.desktop");
++        assert_eq!(entries[1].id, "a.desktop");
++    }
++
++    #[test]
++    fn preserves_order_when_last_choice_missing() {
++        let choices = vec!["a.desktop".to_owned(), "b.desktop".to_owned()];
++        let entries = build_entries_with(&choices, Some("missing.desktop"), str::to_owned);
++        assert_eq!(entries[0].id, "a.desktop");
++        assert_eq!(entries[1].id, "b.desktop");
++    }
++}
+diff --git c/src/backend.rs w/src/backend.rs
+index f27283b..b1d91cf 100644
+--- c/src/backend.rs
++++ w/src/backend.rs
+@@ -1,4 +1,5 @@
+ use crate::access::AccessBackend;
++use crate::app_chooser::AppChooserBackend;
+ use crate::background::{BackgroundBackend, PendingBackgroundResponses};
+ use crate::clipboard::Clipboard;
+ use crate::dialog::{CopySelect, Message};
+@@ -161,6 +162,7 @@ pub async fn backend(
+     receiver_remote: Receiver<CopySelect>,
+     receiver_background: UnboundedReceiver<CopySelect>,
+     receiver_usb: Receiver<CopySelect>,
++    receiver_app_chooser: Receiver<CopySelect>,
+ ) -> anyhow::Result<()> {
+     let mut settings_dialog_sender = sender.clone();
+     let toplevel_capture_support = libwayshot::WayshotConnection::new()
+@@ -177,6 +179,13 @@ pub async fn backend(
+     let conn = connection::Builder::session()
+         .name("org.freedesktop.impl.portal.desktop.luminous")
+         .serve_at("/org/freedesktop/portal/desktop", AccessBackend)
++        .serve_at(
++            "/org/freedesktop/portal/desktop",
++            AppChooserBackend {
++                sender: sender.clone(),
++                receiver: Arc::new(Mutex::new(receiver_app_chooser)),
++            },
++        )
+         .serve_at(
+             "/org/freedesktop/portal/desktop",
+             ScreenShotBackend {
+diff --git c/src/dialog.rs w/src/dialog.rs
+index 96558c2..759db6f 100644
+--- c/src/dialog.rs
++++ w/src/dialog.rs
+@@ -104,6 +104,7 @@ pub enum GuiMode {
+     },
+     BackgroundPrompt,
+     UsbPrompt,
++    AppChooserPrompt,
+ }
+ 
+ #[derive(Debug, Default, Clone, Copy, PartialEq)]
+@@ -152,6 +153,7 @@ struct AreaSelectorGUI {
+     sender_remote: Option<Sender<CopySelect>>,
+     sender_background: Option<UnboundedSender<CopySelect>>,
+     sender_usb: Option<Sender<CopySelect>>,
++    sender_app_chooser: Option<Sender<CopySelect>>,
+     toplevels: Vec<TopLevelInfo>,
+     screens: Vec<WlOutputInfo>,
+     use_cursor: bool,
+@@ -160,6 +162,8 @@ struct AreaSelectorGUI {
+     background_queue: VecDeque<BackgroundPromptRequest>,
+     tombstoned_background_handles: VecDeque<String>,
+     usb_entries: Vec<UsbDeviceEntry>,
++    app_choices: Vec<AppChoiceEntry>,
++    app_last_choice: Option<String>,
+     prefers_dark: bool,
+ 
+     capture_infos: HashMap<String, Vec<CaptureInfo>>,
+@@ -202,6 +206,14 @@ pub enum CopySelect {
+     },
+     /// Ids of the USB devices the user allowed acquiring.
+     Usb(Vec<String>),
++    /// Desktop id chosen in the AppChooser dialog.
++    AppChoice(String),
++}
++
++#[derive(Debug, Clone, PartialEq)]
++pub struct AppChoiceEntry {
++    pub id: String,
++    pub label: String,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq)]
+@@ -258,6 +270,7 @@ pub enum Message {
+     ReadyRemote(Sender<CopySelect>),
+     ReadyBackground(UnboundedSender<CopySelect>),
+     ReadyUsb(Sender<CopySelect>),
++    ReadyAppChooser(Sender<CopySelect>),
+     ToggleCursor(bool),
+     PermissionDialog {
+         message: String,
+@@ -287,6 +300,15 @@ pub enum Message {
+         checked: bool,
+     },
+     CloseUsbPrompt,
++    AppChooserDialog {
++        title: String,
++        entries: Vec<AppChoiceEntry>,
++        last_choice: Option<String>,
++    },
++    AppChooserUpdateChoices {
++        entries: Vec<AppChoiceEntry>,
++    },
++    CloseAppChooser,
+     ColorSchemeChanged(bool),
+     StopCapture(String),
+     IcedEvent(CaptureEvent),
+@@ -641,6 +663,7 @@ impl AreaSelectorGUI {
+             sender_remote: None,
+             sender_background: None,
+             sender_usb: None,
++            sender_app_chooser: None,
+             toplevels: Vec::new(),
+             screens: Vec::new(),
+             use_cursor: false,
+@@ -649,6 +672,8 @@ impl AreaSelectorGUI {
+             background_queue: VecDeque::new(),
+             tombstoned_background_handles: VecDeque::new(),
+             usb_entries: Vec::new(),
++            app_choices: Vec::new(),
++            app_last_choice: None,
+             prefers_dark: SettingsConfig::config_from_file().prefers_dark(),
+             capture_infos: HashMap::new(),
+             window_infos: HashMap::new(),
+@@ -773,7 +798,7 @@ impl AreaSelectorGUI {
+ 
+                 match self.gui_mode {
+                     GuiMode::ScreenCast => {
+-                        if matches!(select, CopySelect::Usb(_)) {
++                        if matches!(select, CopySelect::Usb(_) | CopySelect::AppChoice(_)) {
+                             return Task::none();
+                         }
+                         let _ = self.sender_cast.as_mut().unwrap().try_send(select);
+@@ -789,7 +814,9 @@ impl AreaSelectorGUI {
+                     GuiMode::ScreenShot => {
+                         if matches!(
+                             select,
+-                            CopySelect::BackgroundPermission { .. } | CopySelect::Usb(_)
++                            CopySelect::BackgroundPermission { .. }
++                                | CopySelect::Usb(_)
++                                | CopySelect::AppChoice(_)
+                         ) {
+                             return Task::none();
+                         }
+@@ -798,7 +825,9 @@ impl AreaSelectorGUI {
+                     GuiMode::PermissionPrompt { mode, .. } => {
+                         if matches!(
+                             select,
+-                            CopySelect::BackgroundPermission { .. } | CopySelect::Usb(_)
++                            CopySelect::BackgroundPermission { .. }
++                                | CopySelect::Usb(_)
++                                | CopySelect::AppChoice(_)
+                         ) {
+                             return Task::none();
+                         }
+@@ -817,10 +846,23 @@ impl AreaSelectorGUI {
+                         };
+                         let _ = self.sender_usb.as_mut().unwrap().try_send(select);
+                     }
++                    GuiMode::AppChooserPrompt => {
++                        if !matches!(select, CopySelect::AppChoice(_) | CopySelect::Cancel) {
++                            return Task::none();
++                        }
++                        if let Some(sender) = self.sender_app_chooser.as_mut() {
++                            let _ = sender.try_send(select);
++                        }
++                        self.app_choices.clear();
++                        self.app_last_choice = None;
++                    }
+                 }
+ 
+                 self.window_id = None;
+-                if self.gui_mode == GuiMode::BackgroundPrompt {
++                if matches!(
++                    self.gui_mode,
++                    GuiMode::BackgroundPrompt | GuiMode::AppChooserPrompt
++                ) {
+                     self.gui_mode = GuiMode::ScreenShot;
+                     self.prompt_text = None;
+                     self.active_background_handle = None;
+@@ -900,6 +942,10 @@ impl AreaSelectorGUI {
+                 self.sender_usb = Some(sender);
+                 Task::none()
+             }
++            Message::ReadyAppChooser(sender) => {
++                self.sender_app_chooser = Some(sender);
++                Task::none()
++            }
+             Message::ToggleCursor(cursor) => {
+                 self.use_cursor = cursor;
+                 Task::none()
+@@ -1028,6 +1074,48 @@ impl AreaSelectorGUI {
+                     Task::none()
+                 }
+             }
++            Message::AppChooserDialog {
++                title,
++                entries,
++                last_choice,
++            } => {
++                if self.window_id.is_some() {
++                    if let Some(sender) = self.sender_app_chooser.as_mut() {
++                        let _ = sender.try_send(CopySelect::Cancel);
++                    }
++                    return Task::none();
++                }
++                self.gui_mode = GuiMode::AppChooserPrompt;
++                self.prompt_text = Some(title);
++                self.app_choices = entries;
++                self.app_last_choice = last_choice;
++                let id = iced::window::Id::unique();
++                self.window_id = Some(id);
++                Task::done(Message::NewLayerShell {
++                    settings: usb_layer_settings(),
++                    id,
++                })
++            }
++            Message::AppChooserUpdateChoices { entries } => {
++                if self.gui_mode == GuiMode::AppChooserPrompt {
++                    self.app_choices = entries;
++                }
++                Task::none()
++            }
++            Message::CloseAppChooser => {
++                if self.gui_mode != GuiMode::AppChooserPrompt || self.window_id.is_none() {
++                    return Task::none();
++                }
++                self.gui_mode = GuiMode::ScreenShot;
++                self.prompt_text = None;
++                self.app_choices.clear();
++                self.app_last_choice = None;
++                if let Some(id) = self.window_id.take() {
++                    close_window(id)
++                } else {
++                    Task::none()
++                }
++            }
+             Message::ColorSchemeChanged(prefers_dark) => {
+                 self.prefers_dark = prefers_dark;
+                 Task::none()
+@@ -1483,6 +1571,99 @@ impl AreaSelectorGUI {
+             .into()
+     }
+ 
++    fn view_app_chooser_prompt(&self, id: iced::window::Id) -> Element<'_, Message> {
++        let cancel_button = button(
++            text("Cancel")
++                .size(14)
++                .line_height(Pixels(17.0))
++                .font(FONT_MEDIUM),
++        )
++        .on_press(Message::Selected {
++            id,
++            select: CopySelect::Cancel,
++        })
++        .height(Length::Fixed(33.0))
++        .padding([8, 16])
++        .style(bordered_button_style);
++
++        let button_row = row![Space::new().width(Length::Fill), cancel_button]
++            .align_y(Alignment::Center)
++            .spacing(10)
++            .padding(10)
++            .width(Length::Fill)
++            .height(Length::Fixed(60.0));
++
++        let app_list: Element<'_, Message> = if self.app_choices.is_empty() {
++            text("No applications available.")
++                .size(14)
++                .width(Length::Fill)
++                .into()
++        } else {
++            column(
++                self.app_choices
++                    .iter()
++                    .map(|entry| {
++                        let is_last = self.app_last_choice.as_deref() == Some(entry.id.as_str());
++                        button(
++                            text(entry.label.as_str())
++                                .size(14)
++                                .line_height(Pixels(17.0))
++                                .font(FONT_MEDIUM)
++                                .width(Length::Fill),
++                        )
++                        .on_press(Message::Selected {
++                            id,
++                            select: CopySelect::AppChoice(entry.id.clone()),
++                        })
++                        .width(Length::Fill)
++                        .padding([10, 12])
++                        .style(if is_last {
++                            primary_button_style
++                        } else {
++                            bordered_button_style
++                        })
++                        .into()
++                    })
++                    .collect::<Vec<_>>(),
++            )
++            .spacing(8)
++            .into()
++        };
++
++        let dialog = container(
++            column![
++                text(self.prompt_text.as_deref().unwrap_or_default())
++                    .width(Length::Fill)
++                    .height(Length::Fixed(60.0))
++                    .size(20)
++                    .line_height(Pixels(24.0))
++                    .font(FONT_SEMIBOLD),
++                Space::new().height(Length::Fixed(16.0)),
++                divider(),
++                Space::new().height(Length::Fixed(15.0)),
++                scrollable(app_list).height(Length::Fill),
++                Space::new().height(Length::Fixed(15.0)),
++                divider(),
++                Space::new().height(Length::Fixed(15.0)),
++                button_row,
++            ]
++            .width(Length::Fill)
++            .height(Length::Fill),
++        )
++        .padding(24)
++        .width(Length::Fixed(USB_DIALOG_WIDTH as f32))
++        .height(Length::Fixed(USB_DIALOG_HEIGHT as f32))
++        .style(dialog_style(false));
++
++        container(dialog)
++            .padding(PERMISSION_DIALOG_SHADOW_MARGIN as f32)
++            .width(Length::Fill)
++            .height(Length::Fill)
++            .center_x(Length::Fill)
++            .center_y(Length::Fill)
++            .into()
++    }
++
+     fn view(&self, id: iced::window::Id) -> Element<'_, Message> {
+         if let GuiMode::PermissionPrompt { id_valid, .. } = self.gui_mode {
+             return self.view_permission_prompt(id, id_valid);
+@@ -1504,6 +1685,10 @@ impl AreaSelectorGUI {
+             return self.view_usb_prompt(id);
+         }
+ 
++        if self.gui_mode == GuiMode::AppChooserPrompt {
++            return self.view_app_chooser_prompt(id);
++        }
++
+         if self.window_id.is_none() {
+             // HACK: when the deleted event is sent, but window is still alive
+             // Use an empty view to fill it
+@@ -1653,6 +1838,7 @@ impl AreaSelectorGUI {
+                     let (sender_remote, receiver_remote) = channel(100);
+                     let (sender_background, receiver_background) = unbounded();
+                     let (sender_usb, receiver_usb) = channel(100);
++                    let (sender_app_chooser, receiver_app_chooser) = channel(100);
+                     let _ = output.send(Message::ReadyShot(sender_shot)).await;
+                     let _ = output.send(Message::ReadyCast(sender_cast)).await;
+                     let _ = output.send(Message::ReadyRemote(sender_remote)).await;
+@@ -1660,6 +1846,9 @@ impl AreaSelectorGUI {
+                         .send(Message::ReadyBackground(sender_background))
+                         .await;
+                     let _ = output.send(Message::ReadyUsb(sender_usb)).await;
++                    let _ = output
++                        .send(Message::ReadyAppChooser(sender_app_chooser))
++                        .await;
+ 
+                     let _ = crate::backend::backend(
+                         output,
+@@ -1668,6 +1857,7 @@ impl AreaSelectorGUI {
+                         receiver_remote,
+                         receiver_background,
+                         receiver_usb,
++                        receiver_app_chooser,
+                     )
+                     .await;
+                 })
+diff --git c/src/main.rs w/src/main.rs
+index 8e03f1a..f0834ab 100644
+--- c/src/main.rs
++++ w/src/main.rs
+@@ -1,4 +1,5 @@
+ mod access;
++mod app_chooser;
+ mod backend;
+ mod background;
+ mod clipboard;
+diff --git c/src/screenshot.rs w/src/screenshot.rs
+index bece22a..20311b3 100644
+--- c/src/screenshot.rs
++++ w/src/screenshot.rs
+@@ -181,7 +181,8 @@ impl ScreenShotBackend {
+                 }
+                 CopySelect::Permission(_)
+                 | CopySelect::BackgroundPermission { .. }
+-                | CopySelect::Usb(_) => unreachable!(),
++                | CopySelect::Usb(_)
++                | CopySelect::AppChoice(_) => unreachable!(),
+             }
+         } else {
+             wayshot_connection
