@@ -883,12 +883,14 @@ def report(
 @click.option("--out", type=click.Path(path_type=Path), required=True)
 @click.option("--include-checks", is_flag=True, default=False)
 @click.option("--rom", type=str, default=None)
+@click.option("--build-timeout", type=int, default=None)
 def check_builds(
     weather_json: Path,
     arch: str,
     out: Path,
     include_checks: bool,
     rom: str | None,
+    build_timeout: int | None,
 ) -> None:
     weather = WeatherReport.model_validate_json(weather_json.read_text())
     local_hosts: dict[str, dict] = {}
@@ -1001,6 +1003,7 @@ def check_builds(
         "--keep-going",
         *(f"{t.drv}^*" for t in targets),
     ]
+    timed_out = False
     if rom:
         nix_proc = subprocess.Popen(
             [*build_args[:2], "--log-format", "internal-json", *build_args[2:]],
@@ -1013,27 +1016,41 @@ def check_builds(
         )
         if nix_proc.stdout is not None:
             nix_proc.stdout.close()
-        rom_proc.wait()
-        nix_proc.wait()
+        try:
+            nix_proc.wait(timeout=build_timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            nix_proc.terminate()
+            try:
+                nix_proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                nix_proc.kill()
+                nix_proc.wait()
+        try:
+            rom_proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            rom_proc.terminate()
+            try:
+                rom_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                rom_proc.kill()
+                rom_proc.wait()
     else:
-        subprocess.run(build_args, check=False)
+        try:
+            subprocess.run(build_args, check=False, timeout=build_timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
 
+    meta_by_drv = show_derivations([t.drv for t in targets])
+    unfinished: list[UncachedDrv] = []
     for target in targets:
-        check = subprocess.run(
-            ["nix", "build", "--no-link", "--dry-run", f"{target.drv}^*"],
-            capture_output=True,
-            text=True,
-            check=False,
+        meta = meta_by_drv.get(normalize_drv_path(target.drv), {})
+        outputs = sorted(
+            normalize_drv_path(o["path"])
+            for o in meta.get("outputs", {}).values()
+            if isinstance(o, dict) and o.get("path")
         )
-        if check.returncode == 0 and "will be built" not in check.stderr:
-            meta = show_derivations([target.drv]).get(
-                normalize_drv_path(target.drv), {}
-            )
-            outputs = sorted(
-                normalize_drv_path(o["path"])
-                for o in meta.get("outputs", {}).values()
-                if isinstance(o, dict) and o.get("path")
-            )
+        if outputs and all(Path(p).exists() for p in outputs):
             passed.append(
                 BuildItem(
                     name=target.name,
@@ -1042,32 +1059,47 @@ def check_builds(
                     outputs=outputs,
                 )
             )
-            continue
-
-        log_res = subprocess.run(
-            ["nix", "log", target.drv],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if log_res.returncode == 0 and log_res.stdout.strip():
-            log_text = tail_lines(log_res.stdout, 80)
         else:
-            retry = subprocess.run(
-                ["nix", "build", "--no-link", f"{target.drv}^*"],
+            unfinished.append(target)
+
+    if timed_out and unfinished:
+        failed.append(
+            BuildFailure(
+                name=f"build-timeout ({len(unfinished)} unfinished)",
+                drv="timeout",
+                hosts=sorted({h for t in unfinished for h in t.hosts}),
+                log_tail=(
+                    f"Build timed out after {build_timeout}s; "
+                    f"{len(passed)}/{len(targets)} targets built."
+                ),
+            )
+        )
+    else:
+        for target in unfinished:
+            log_res = subprocess.run(
+                ["nix", "log", target.drv],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            log_text = tail_lines(retry.stderr or retry.stdout, 80)
-        failed.append(
-            BuildFailure(
-                name=target.name,
-                drv=target.drv,
-                hosts=target.hosts,
-                log_tail=log_text,
+            if log_res.returncode == 0 and log_res.stdout.strip():
+                log_text = tail_lines(log_res.stdout, 80)
+            else:
+                retry = subprocess.run(
+                    ["nix", "build", "--no-link", f"{target.drv}^*"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                log_text = tail_lines(retry.stderr or retry.stdout, 80)
+            failed.append(
+                BuildFailure(
+                    name=target.name,
+                    drv=target.drv,
+                    hosts=target.hosts,
+                    log_tail=log_text,
+                )
             )
-        )
 
     out.write_text(
         BuildResult(

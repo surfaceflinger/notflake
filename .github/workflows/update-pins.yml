@@ -153,7 +153,7 @@ jobs:
       contents: read
       actions: read # detect evicted hestia cache packs
     continue-on-error: true
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -191,6 +191,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free runner disk space
+        if: steps.check.outputs.has_builds == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
       - name: Install Nix
         if: steps.check.outputs.has_builds == 'true'
         uses: NixOS/nix-installer-action@a327cb1833c3e1477682d112e58a40b219d22b78 # v1.1.1
@@ -199,6 +204,8 @@ jobs:
             extra-experimental-features = nix-command flakes pipe-operators
             extra-substituters = https://surfaceflinger-notflake.cachix.org
             extra-trusted-public-keys = surfaceflinger-notflake.cachix.org-1:AaQ6TyiC0jI4Acg4EexZMDGfa0b7EXsqQq1h3gmTyzM=
+            max-jobs = 1
+            cores = 0
 
       - name: Start Hestia binary cache
         if: steps.check.outputs.has_builds == 'true'
@@ -230,11 +237,12 @@ jobs:
             --weather-json /tmp/in/weather.json \
             --arch "$ARCH" \
             --rom "${ROM_OUT}/bin/rom" \
+            --build-timeout 8400 \
             "${CHECK_ARGS[@]}" \
             --out "/tmp/out/build-results-${ARCH}.json"
 
       - name: Push host runtime outputs to Cachix
-        if: steps.check.outputs.has_builds == 'true'
+        if: always() && steps.check.outputs.has_builds == 'true'
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           ARCH: ${{ matrix.arch }}
@@ -372,7 +380,7 @@ jobs:
             while IFS= read -r job; do
               [[ -z "$job" ]] && continue
               job_id="$(jq -r '.id' <<< "$job")"
-              log_tail="$(gh run view --job="$job_id" --log-failed 2>/dev/null | tail -n 80 || true)"
+              log_tail="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}/actions/jobs/${job_id}/logs" 2>/dev/null | tail -n 80 || true)"
               entry="$(jq --arg log "$log_tail" '. + {log_tail: $log}' <<< "$job")"
               FAILED_JOBS="$(jq --argjson entry "$entry" '. + [$entry]' <<< "$FAILED_JOBS")"
             done < <(jq -c '.[]' <<< "$JOBS_JSON")
