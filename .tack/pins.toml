@@ -13,7 +13,6 @@ systems = "default"
 nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable-small"
 nixpkgs.patches = [
   "https://github.com/NixOS/nixpkgs/pull/433230",
-  "https://github.com/NixOS/nixpkgs/pull/595822",
 ]
 den.url = "github:denful/den?ref=main"
 import-tree.url = "github:denful/import-tree?ref=main"
