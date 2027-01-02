@@ -601,12 +601,45 @@ def _eval_single_host(host: str) -> dict:
         return {"drv": None, "system": None, "error": f"invalid eval JSON: {exc}"}
 
 
+def drv_input_drvs(meta: dict) -> dict | list:
+    inputs = meta.get("inputs")
+    if isinstance(inputs, dict) and isinstance(inputs.get("drvs"), (dict, list)):
+        return inputs["drvs"]
+    raw = meta.get("inputDrvs")
+    return raw if isinstance(raw, (dict, list)) else {}
+
+
+def drv_outputs(drv: str, meta: dict) -> list[str]:
+    outputs = sorted(
+        normalize_drv_path(o["path"])
+        for o in meta.get("outputs", {}).values()
+        if isinstance(o, dict) and o.get("path")
+    )
+    if outputs:
+        return outputs
+    res = subprocess.run(
+        ["nix-store", "--query", "--outputs", drv],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return []
+    return sorted(line.strip() for line in res.stdout.splitlines() if line.strip())
+
+
 def eval_hosts(hosts: list[str], max_workers: int = 3) -> dict[str, dict]:
-    if not hosts:
+    ordered = sorted(hosts)
+    if not ordered:
         return {}
+    results = {ordered[0]: _eval_single_host(ordered[0])}
+    if len(ordered) == 1:
+        return results
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-        futures = {host: pool.submit(_eval_single_host, host) for host in sorted(hosts)}
-        return {host: fut.result() for host, fut in futures.items()}
+        futures = {host: pool.submit(_eval_single_host, host) for host in ordered[1:]}
+        for host, fut in futures.items():
+            results[host] = fut.result()
+    return results
 
 
 def _dry_run_host(new_drv: str) -> subprocess.CompletedProcess[str]:
@@ -753,9 +786,7 @@ def plan_build_shards(
             visited = {drv}
             while stack:
                 cur = stack.pop()
-                input_drvs = drv_meta.get(cur, {}).get("inputDrvs")
-                if not isinstance(input_drvs, (dict, list)):
-                    continue
+                input_drvs = drv_input_drvs(drv_meta.get(cur, {}))
                 for raw_dep in input_drvs:
                     dep = normalize_drv_path(raw_dep)
                     if dep in visited:
@@ -767,8 +798,7 @@ def plan_build_shards(
                         stack.append(dep)
 
         def drv_weight(drv: str) -> int:
-            inputs = drv_meta.get(drv, {}).get("inputDrvs")
-            return max(1, len(inputs)) if isinstance(inputs, (dict, list)) else 1
+            return max(1, len(drv_input_drvs(drv_meta.get(drv, {}))))
 
         comp_map: dict[str, list[UncachedDrv]] = {}
         for item in items:
@@ -1520,11 +1550,7 @@ def check_builds(
     unfinished: list[UncachedDrv] = []
     for target in targets:
         meta = meta_by_drv.get(normalize_drv_path(target.drv), {})
-        outputs = sorted(
-            normalize_drv_path(o["path"])
-            for o in meta.get("outputs", {}).values()
-            if isinstance(o, dict) and o.get("path")
-        )
+        outputs = drv_outputs(target.drv, meta)
         if outputs and all(Path(p).exists() for p in outputs):
             passed.append(
                 BuildItem(
@@ -1927,6 +1953,71 @@ def self_test() -> None:
     assert (
         weighted_by_drv["/nix/store/aaa-heavy1.drv"]
         != weighted_by_drv["/nix/store/bbb-heavy2.drv"]
+    )
+
+    v4_plan, _ = plan_build_shards(
+        WeatherReport(
+            hosts={"h1": HostWeather(system="x86_64-linux")},
+            uncached_by_arch={
+                "x86_64-linux": [
+                    UncachedDrv(
+                        drv="/nix/store/aaa-app.drv",
+                        name="app",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/bbb-app-go-modules.drv",
+                        name="app-go-modules",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/ccc-other-heavy1.drv",
+                        name="other-heavy1",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                    UncachedDrv(
+                        drv="/nix/store/ddd-other-heavy2.drv",
+                        name="other-heavy2",
+                        system="x86_64-linux",
+                        hosts=["h1"],
+                    ),
+                ],
+            },
+        ),
+        {
+            "/nix/store/aaa-app.drv": {
+                "inputs": {"drvs": {"bbb-app-go-modules.drv": {"outputs": ["out"]}}}
+            },
+            "/nix/store/bbb-app-go-modules.drv": {"inputs": {"drvs": {}}},
+            "/nix/store/ccc-other-heavy1.drv": {
+                "inputs": {
+                    "drvs": {f"d{i}.drv": {"outputs": ["out"]} for i in range(40)}
+                }
+            },
+            "/nix/store/ddd-other-heavy2.drv": {
+                "inputs": {
+                    "drvs": {f"e{i}.drv": {"outputs": ["out"]} for i in range(35)}
+                }
+            },
+        },
+        max_shards_by_arch={"x86_64-linux": 2},
+    )
+    v4_by_drv = {
+        t.drv: s.id
+        for s in v4_plan.shards.values()
+        if s.mode == "shard"
+        for t in s.targets
+    }
+    assert (
+        v4_by_drv["/nix/store/aaa-app.drv"]
+        == v4_by_drv["/nix/store/bbb-app-go-modules.drv"]
+    )
+    assert (
+        v4_by_drv["/nix/store/ccc-other-heavy1.drv"]
+        != v4_by_drv["/nix/store/ddd-other-heavy2.drv"]
     )
 
     multi_fail = merge_weather_and_builds(
