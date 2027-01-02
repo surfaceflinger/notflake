@@ -13,7 +13,7 @@ diff --git a/nixos/doc/manual/release-notes/rl-2705.section.md b/nixos/doc/manua
 diff --git a/nixos/modules/module-list.nix b/nixos/modules/module-list.nix
 --- a/nixos/modules/module-list.nix
 +++ b/nixos/modules/module-list.nix
-@@ -778,6 +778,7 @@
+@@ -777,6 +777,7 @@
    ./services/hardware/usbrelayd.nix
    ./services/hardware/vdr.nix
    ./services/hardware/watt.nix
@@ -178,7 +178,7 @@ new file mode 100644
 diff --git a/nixos/tests/all-tests.nix b/nixos/tests/all-tests.nix
 --- a/nixos/tests/all-tests.nix
 +++ b/nixos/tests/all-tests.nix
-@@ -2117,6 +2117,7 @@
+@@ -2120,6 +2120,7 @@
    your_spotify = runTest ./your_spotify.nix;
    zammad = runTest ./zammad.nix;
    zapret2 = runTest ./zapret2.nix;
@@ -313,54 +313,3 @@ diff --git a/pkgs/by-name/zc/zcfan/package.nix b/pkgs/by-name/zc/zcfan/package.n
    };
 -})
 +}
-diff --git a/pkgs/os-specific/linux/zenpower/clang-comp.patch b/pkgs/os-specific/linux/zenpower/clang-comp.patch
-new file mode 100644
---- /dev/null
-+++ b/pkgs/os-specific/linux/zenpower/clang-comp.patch
-@@ -0,0 +1,34 @@
-+From 0ba5635620082047f61bc9663de2d4dd5fc98c56 Mon Sep 17 00:00:00 2001
-+From: TheGreatMcPain <james@thegreatmcpain.xyz>
-+Date: Fri, 20 Mar 2026 12:54:27 -0500
-+Subject: [PATCH] Drop '=3' from '-Wimplicit-fallthrough=3' if compiler is
-+ clang
-+
-+Fixes #1
-+---
-+ Makefile | 5 +++--
-+ 1 file changed, 3 insertions(+), 2 deletions(-)
-+
-+diff --git a/Makefile b/Makefile
-+index e2b4252..e5e077c 100644
-+--- a/Makefile
-++++ b/Makefile
-+@@ -2,8 +2,6 @@ VERSION         := 0.5.0
-+ TARGET          := $(shell uname -r)
-+ DKMS_ROOT_PATH  := /usr/src/zenpower-$(VERSION)
-+ 
-+-KBUILD_CFLAGS   += -Wimplicit-fallthrough=3
-+-
-+ KERNEL_MODULES	:= /lib/modules/$(TARGET)
-+ 
-+ ifneq ("","$(wildcard /usr/src/linux-headers-$(TARGET)/*)")
-+@@ -22,6 +20,9 @@ KERNEL_AUTO_CONF := $(KERNEL_BUILD)/include/config/auto.conf
-+ VMLINUX_CC_IS_CLANG := $(shell grep -qs '^CONFIG_CC_IS_CLANG=y' $(KERNEL_AUTO_CONF) && echo 1)
-+ ifeq ($(VMLINUX_CC_IS_CLANG),1)
-+ LLVM ?= 1
-++KBUILD_CFLAGS   += -Wimplicit-fallthrough
-++else
-++KBUILD_CFLAGS   += -Wimplicit-fallthrough=3
-+ endif
-+ 
-+ obj-m	:= $(patsubst %,%.o,zenpower)
-diff --git a/pkgs/os-specific/linux/zenpower/default.nix b/pkgs/os-specific/linux/zenpower/default.nix
---- a/pkgs/os-specific/linux/zenpower/default.nix
-+++ b/pkgs/os-specific/linux/zenpower/default.nix
-@@ -19,6 +19,8 @@
-   };
- 
-   patches = [
-+    # https://github.com/mattkeenan/zenpower5/pull/8
-+    ./clang-comp.patch
-     # https://github.com/mattkeenan/zenpower5/pull/16
-     ./kernel-7.2-comp.patch
-   ];
